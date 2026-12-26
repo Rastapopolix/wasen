@@ -29,6 +29,7 @@ button{cursor:pointer}button:hover,button[aria-pressed=true]{background:var(--in
 :focus-visible{outline:2px solid var(--text);outline-offset:2px}
 #levels{display:flex}#levels button{width:44px;padding:0;margin-left:-2px}
 p{margin:14px 12px 0;max-width:68ch}
+section{margin:56px 12px 0;padding-top:28px;border-top:2px solid var(--ink)}h2{font:32px/1.1 var(--px);text-transform:uppercase;color:var(--ink);margin:0 0 18px}section p{margin:0}footer{margin-top:40px}a{color:inherit;text-underline-offset:3px}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style></head><body><main>
 <canvas id="sea" width="180" height="120" tabindex="0" role="application" aria-label="The water. Play notes with the three rows of letter keys, or tap the water."></canvas>
@@ -39,6 +40,12 @@ p{margin:14px 12px 0;max-width:68ch}
 <p id="say" aria-live="polite">Play a note to set out.</p>
 <p>Each note falls as a drop, and its ring pushes the boat away. Drop behind him to send him on, above or below to turn him. Close drops push hardest. Pick up the three lanterns, miss the rocks, and pass between the posts of the torii: he hangs there what he has brought, and it stays lit. If you stop playing, mist hides the rocks. The clouds show the wind, and it carries him too.</p>
 <p>The three rows of letters are the water: top row far, bottom row near, left to right as they lie. Hold Shift for a louder note and a wider ring. On a phone, tap the water. Five shores, each in its own key. The moon (by day, the sun) shows how far along the way he is, and sets at the last; then the whole way plays back as one piece. The numbers go straight to a level.</p>
+<!-- the row of projects: the same on every project's page, from Tessera's site (tessera web/family/family.js); the links show if it can't load -->
+<section aria-labelledby="family"><h2 id="family">The whole family</h2>
+<div data-family="wasen"><p><a href="https://rastapopolix.github.io/tessera/">Tessera</a>, <a href="https://rastapopolix.github.io/insular/">Insular</a>, <a href="https://rastapopolix.github.io/carpincho/">Carpincho</a>, <a href="https://rastapopolix.github.io/soft-wax/">Soft Wax</a>, <a href="https://rastapopolix.github.io/reel/">Reel</a>, <a href="https://rastapopolix.github.io/rinse/">Rinse</a>, <a href="https://rastapopolix.github.io/tessera/plugin/">Cosmati</a>, <a href="https://rastapopolix.github.io/spalla/">Spalla</a></p></div>
+<script async src="https://rastapopolix.github.io/tessera/family/family.js"></script>
+</section>
+<footer><p>By Theo Dainis. Part of the <a href="https://rastapopolix.github.io/tessera/">Tessera</a> family. Free and open source, GPL-3.0. <a href="https://github.com/Rastapopolix/wasen">GitHub</a></p></footer>
 </main>
 <script>
 {
@@ -391,7 +398,7 @@ function draw(){
 const CODES=['KeyQ KeyW KeyE KeyR KeyT KeyY KeyU KeyI KeyO KeyP','KeyA KeyS KeyD KeyF KeyG KeyH KeyJ KeyK KeyL Semicolon','KeyZ KeyX KeyC KeyV KeyB KeyN KeyM Comma Period Slash'].map(s=>s.split(' '));
 addEventListener('keydown',e=>{
   if(e.target.id==='place'||e.ctrlKey||e.metaKey||e.altKey||e.repeat)return;
-  if(e.code==='Enter'&&e.target.tagName!=='BUTTON'){load(G.lv);return}
+  if(e.code==='Enter'&&(e.target===cv||e.target===document.body)){load(G.lv);return}
   const r=CODES.findIndex(q=>q.includes(e.code));if(r<0)return;e.preventDefault();play(CODES[r].indexOf(e.code),r,e.shiftKey?2:1);
 });
 cv.addEventListener('pointerdown',e=>{
