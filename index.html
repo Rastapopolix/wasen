@@ -6,6 +6,7 @@
      (firmware/src/ui_land.c), by way of Ferric's src/shore.c; the capybara and its yuzu are Carpincho's (src/sprites.h). -->
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Wasen</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzMiAzMiIgc2hhcGUtcmVuZGVyaW5nPSJjcmlzcEVkZ2VzIj48dGl0bGU+V2FzZW48L3RpdGxlPjxyZWN0IHdpZHRoPSIzMiIgaGVpZ2h0PSIzMiIgZmlsbD0iIzAwMCIvPjxwYXRoIGZpbGw9IiNDMDk2RkYiIGQ9Ik0xNCAyaDR2MmgtNHpNMTAgNGgxMnYyaC0xMnpNNiA2aDIwdjJoLTIwek0yIDhoMjh2MmgtMjh6TTIgMjBoNHYyaC00ek0yNiAyMGg0djJoLTR6TTIgMjJoMjh2MmgtMjh6TTQgMjRoMjR2MmgtMjR6TTggMjZoMTZ2MmgtMTZ6Ii8+PHBhdGggZmlsbD0iI0ZGRDAyMCIgZD0iTTEyIDEyaDh2MmgtOHpNMTIgMTRoOHYyaC04ek0xMiAxNmg4djJoLTh6Ii8+PC9zdmc+Cg=="><link rel="apple-touch-icon" href="icon-180.png">
 <meta name="claude:search" content="Wasen is a small browser game in one-bit pixel art. Notes played on the computer keyboard or by touch fall as rain on a night sea, and their rings push a boatman past rocks and a curious capybara through torii gates on five shores. The journey then plays back as one piece. A music toy, rhythm-free steering game and physics puzzle.">
 <style>
 @font-face{font-family:"Tessera Mono";src:url(data:font/woff;base64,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) format("woff")}
@@ -32,7 +33,7 @@ p{margin:14px 12px 0;max-width:68ch}
 <span id="levels" role="group" aria-label="Level"></span><button id="again">Start again</button><button id="else">Somewhere else</button><button id="keys" aria-pressed="true">Show keys</button><button id="mute" aria-pressed="false">Mute</button>
 </div>
 <p id="say" aria-live="polite">Play a note to set out.</p>
-<p>Each note falls as a drop, and its ring pushes the boat away. Drop behind him to send him on, above or below to turn him. Close drops push hardest. Pick up the three lanterns, miss the rocks, and pass through the torii. If you stop playing, mist hides the rocks. The clouds show the wind, and it carries him too.</p>
+<p>Each note falls as a drop, and its ring pushes the boat away. Drop behind him to send him on, above or below to turn him. Close drops push hardest. Pick up the three lanterns, miss the rocks, and pass between the posts of the torii: he hangs there what he has brought, and it stays lit. If you stop playing, mist hides the rocks. The clouds show the wind, and it carries him too.</p>
 <p>The three rows of letters are the water: top row far, bottom row near, left to right as they lie. Hold Shift for a louder note and a wider ring. On a phone, tap the water. Five shores, each in its own key. The moon (by day, the sun) shows how far along the way he is, and sets at the last; then the whole way plays back as one piece. The numbers go straight to a level.</p>
 </main>
 <script>
@@ -66,7 +67,7 @@ let P,G,name='MOSS';
 const hillAt=(x,h)=>{let a=(2+(h>>>16&3)+(sin8(x*(2+(h&3))+(h>>>5&255))+(sin8(x*(5+(h>>>2&7))+(h>>>5&255)*3)/2|0))*(5+(h>>>13&3)*2))>>7,b=(sin8(x*2+(h>>>20&255))*(4+(h>>>28&7))>>7)-2;if(!(h>>>18&3)&&b>0)a+=b;return Math.max(0,Math.min(15,a))};
 /* ---- the levels: a key each (semitones), the wind (dots a second, right is +) ---- */
 const LV=[
-  {n:'THE CROSSING',key:0,rocks:4,clouds:2,wind:()=>1.5,say:'Pick up the lanterns, miss the rocks, and pass through the torii.'},
+  {n:'THE CROSSING',key:0,rocks:4,clouds:2,wind:()=>1.5,say:'Pick up the lanterns, miss the rocks, and light the torii with them.'},
   {n:'THE CARPINCHO',key:5,rocks:3,clouds:2,wind:()=>1.5,say:'The carpincho. It is only curious: it swims to your last note, and pushes whatever is in the way.'},
   {n:'WIND',key:-2,rocks:4,clouds:5,wind:t=>8*Math.sin(t*TAU/24+.5),say:'Wind. Watch the clouds. The way they blow, he goes.'},
   {n:'ECHO',key:3,rocks:4,clouds:2,wind:()=>1.5,say:'Echo. Every drop falls again a moment later, so each note pushes twice.'},
@@ -94,7 +95,7 @@ function makePlace(n,lv){
     lamps.push({x,y,got:false});
   }
   const q=rng(hash(n+'*')),stars=[];for(let i=0;i<34;i++)stars.push([2+q()*176|0,12+q()*32|0,q()<.3,q()*8|0]);   /* one sky for the whole way */
-  return {name:n,hill,el,gx,gate,start,rocks,lamps,stars};
+  return {hung:0,name:n,hill,el,gx,gate,start,rocks,lamps,stars};
 }
 const SPT=60/90/4,NC=10,colX=c=>11+c*15.5,rowY=[62,85,108];
 let S=null,runs=[];                                            /* S: on the way from one shore to the next. runs: each level as it was played */
@@ -140,7 +141,7 @@ function voice(c,r,v){
 }
 const knock=()=>{tone(92,'square',0,.12,.22,0,.3);tone(61,'triangle',.01,.3,.5,0,.1)};
 const huff=()=>{tone(196,'triangle',0,.18,.3,0,.3);tone(262,'triangle',.11,.25,.3,0,.4)};
-const chime=n=>[0,7,12].forEach((k,i)=>tone(hz(81+LV[G.lv].key+k+HIRA[n]),'sine',i*.07,1.4,.13,.2,.7));
+const chime=(n,lv=G.lv)=>[0,7,12].forEach((k,i)=>tone(hz(81+LV[lv].key+k+HIRA[n]),'sine',i*.07,1.4,.13,.2,.7));
 
 /* ---- the rain ---- */
 const FALL=.28,SPEED=34,lastRow=[-9,-9,-9],reach=v=>v>1?66:52,push=v=>v>1?21:15,TURN=.9,AFTER=SPT*6;
@@ -165,10 +166,10 @@ function end(why){
 function land(){
   const g=G,T=Math.max(g.rec[g.rec.length-1].t+.01,g.path.length/20+.8);
   runs[g.lv]={lv:g.lv,P,lamps:g.lamps,planks:g.planks,path:g.path,T:g.t,loop:Math.ceil(T/BAR)*BAR,notes:g.rec.map(n=>({...n,t:Math.round(n.t/SPT)*SPT}))};
-  chime(0);chime(3);
+  if(!g.lamps){chime(0);chime(3)}
   if(g.lv<LV.length-1){travel(make(g.lv+1));say(LV[G.lv].say);return}
   const a=runs.filter(Boolean),sum=k=>a.reduce((n,q)=>n+k(q),0);
-  say(`Home, by way of ${a.length} ${a.length===1?'shore':'shores'}: ${sum(q=>q.lamps)} of ${a.length*3} lanterns, ${sum(q=>q.notes.length)} notes. This is the piece you played.`);
+  say(`Home, by way of ${a.length} ${a.length===1?'shore':'shores'}: ${sum(q=>q.lamps)} of ${a.length*3} lanterns lit at the gates, ${sum(q=>q.notes.length)} notes. This is the piece you played.`);
   travel(make(a[0].lv,a[0]));
 }
 function away(o,vx,vy,k,d,key){                                /* a ring reaches something afloat: once */
@@ -234,6 +235,7 @@ function step(dt){
   sky.stars+=((G.quiet>4||G.mode==='over'||G.mode==='loop'?34:7)-sky.stars)*dt*.8;
   if(S){
     water(S.G,dt);S.t+=dt;const e=ease(Math.min(1,S.t/BAR));G.x=S.x+(16-S.x)*e;G.y=S.y+(P.start-S.y)*e*e;
+    const n=Math.min(S.G.lamps,Math.floor((S.t-.1)/.3)+1);if(S.G.mode==='play'&&n>S.P.hung){S.P.hung=n;chime(n,S.G.lv)}
     S.G.x=G.x+W*e;S.G.y=G.y;S.G.lost=(S.G.mist*=.95);
     if(S.t>=BAR){G.mode=S.to;G.x=16;G.y=P.start;S=null}
     return;
@@ -310,12 +312,18 @@ function beams(){
   for(let x=142;x<=170;x++)fill(x,Math.round(at(x)+4),1,2,6);
   for(let x=145;x<148;x++)fill(x,Math.round(at(x))-3,1,8,6);for(let x=166;x<168;x++)fill(x,Math.round(at(x))-3,1,8,6);
   fill(156,Math.round(at(156))-2,2,7,6);
+  for(let i=0;i<3;i++){                                        /* three hooks for lanterns: dark until he has hung one */
+    const x=151+i*5,y=Math.round(at(x))+6,on=i<P.hung;px(x+1,y,6);fill(x,y+1,3,4,on?9:0);
+    if(on){fill(x+1,y+2,1,2,1);for(let k=0;k<3;k++)px(x+1+((G.rip|0)+k)%3-1,g+3+k*3+i,2)}
+    else for(let k=0;k<4;k++){px(x,y+1+k,11);px(x+2,y+1+k,11);if(k===0||k===3)px(x+1,y+1+k,11)}
+  }
 }
 function boat(){
-  const x0=Math.round(G.x)-10,y0=Math.round(G.y)-5,lit=G.x>120||G.lamps>0,wob=G.flash>0?((G.flash*20|0)&1):0;
+  const x0=Math.round(G.x)-10,y0=Math.round(G.y)-5,n=G.mode==='play'?G.lamps-P.hung:0,lit=G.x>120||n>0,wob=G.flash>0?((G.flash*20|0)&1):0;
   if(G.mode==='over'&&G.why==='HOLED'){for(let i=0;i<21;i+=3)px(x0+i,y0+5+(i%2),7);return}
   fill(x0-1,y0+4,23,4,0);
   BOAT.forEach((s,r)=>[...s].forEach((ch,c)=>{if(ch==='.')return;px(x0+c,y0+r+wob,ch==='c'?(lit?9:2):ch==='h'||ch==='m'?1:7);if(r>=5&&(x0+c+r&1))px(x0+c,y0+12-r+1,5)}));
+  [[7,3],[12,0],[18,3]].slice(0,n).forEach(([a,b])=>{fill(x0+a,y0+b+wob,2,1,9);fill(x0+a,y0+b+1+wob,2,1,1)});   /* the lanterns he carries */
 }
 function carp(){
   const c=G.c,z=G.z,x0=Math.round(c.x)-17,y0=Math.round(c.y)-13+(c.mode==='happy'&&(G.clock*3|0)&1),at=(i,j)=>(CARP[j]||'')[c.f<0?33-i:i]||' ';
