@@ -19,7 +19,7 @@ whole way plays back as the piece you played.
   left to right. A chord is one drop, all of it heard. In key bends what you play to the shore's scale; off, it plays what you
   play. Chrome, Edge or Firefox on a computer, or Chrome on Android; iPhones and iPads have no MIDI in the browser.
 - **Behind him** sends him on; **above or below** turns him. Close drops push hardest.
-- **Stop playing** and mist hides the rocks. **The clouds are the wind**, and it carries him.
+- **Stop playing** and mist gathers round the rocks. **The clouds are the wind**, and it carries him.
 - **The moon** (by day, the sun) is how far along the way he is.
 - **Any name is a place:** type one, and its hills, rocks and lanterns are always the same. Share the name to share the water.
 
