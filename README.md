@@ -36,6 +36,7 @@ It follows your light or dark setting:
 
     python3 build.py    index.html, from src/page.html and Tessera's face
     python3 test.py     plays it in a browser: every shore at sixteen places, the whole way, a phone (needs Playwright)
+    python3 share.py    docs/share.png, the picture shown with a link to it
 
 Change `src/page.html`, not `index.html`.
 
