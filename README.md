@@ -5,11 +5,11 @@
 ![A night sea: a boatman, rocks, floating lanterns, a capybara with a yuzu on its head, and a torii standing in the water](docs/night.png)
 
 A *wasen* (和船) is a traditional Japanese wooden boat. You can't steer this one. You play notes; each falls as a drop, and its
-ring pushes the boat away. Pick up the lanterns, miss the rocks and pass between the posts of the torii, on five shores. Then the
+ring pushes the boat away. Pick up the lanterns, miss the rocks and pass
+between the posts of the torii, where he hangs what he has brought, on five shores. Then the
 whole way plays back as the piece you played.
 
-**In development: a first version.** It runs in a browser, on a computer or a phone. Nothing to install: download
-[`index.html`](index.html) and open it.
+**In development: a first version.** It runs in a browser, on a computer or a phone. Nothing to install: **[play it here](https://rastapopolix.github.io/wasen/)**.
 
 ## Play
 
