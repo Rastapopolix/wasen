@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<!-- SPDX-License-Identifier: GPL-3.0-only
+     Copyright (C) 2026 Theo Dainis
+     Wasen, a small game: your notes rain on the water, and their rings push the boat. index.html is made from src/page.html
+     by build.py: change that one. The face, inks, hills, landmarks, moon, clouds, mist, fish and boat are Tessera's
+     (firmware/src/ui_land.c), by way of Ferric's src/shore.c; the capybara and its yuzu are Carpincho's (src/sprites.h). -->
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Wasen</title>
+<meta name="claude:search" content="Wasen is a small browser game in one-bit pixel art. Notes played on the computer keyboard or by touch fall as rain on a night sea, and their rings push a boatman past rocks and a curious capybara through torii gates on five shores. The journey then plays back as one piece. A music toy, rhythm-free steering game and physics puzzle.">
+<style>
+@font-face{font-family:"Tessera Mono";src:url(data:font/woff;base64,@@WOFF@@) format("woff")}
+:root{color-scheme:light dark;--bg:light-dark(#ece8dc,#000);--ink:light-dark(#643c08,#ffd020);--text:light-dark(#222,#f0f0f0);--px:"Tessera Mono",ui-monospace,monospace}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 system-ui,sans-serif;overflow-x:clip}
+main{width:min(100%,max(340px,(100dvh - 190px)*1.5));max-width:1260px;margin:auto;padding:12px 0 24px}
+canvas{display:block;width:100%;aspect-ratio:3/2;image-rendering:pixelated;touch-action:none;cursor:crosshair;-webkit-user-select:none;user-select:none}
+canvas:focus-visible{outline:2px solid var(--text);outline-offset:-2px}
+.bar{display:flex;flex-wrap:wrap;gap:10px;padding:14px 12px 0;align-items:end}
+label{font-size:14px;flex:1 1 170px}
+input,button{font:16px/1 var(--px);text-transform:uppercase;min-height:44px;border:2px solid var(--ink);border-radius:0;background:var(--bg);color:var(--ink);padding:0 12px}
+input{display:block;width:100%;margin-top:4px}
+button{cursor:pointer}button:hover,button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+:focus-visible{outline:2px solid var(--text);outline-offset:2px}
+#levels{display:flex}#levels button{width:44px;padding:0;margin-left:-2px}
+p{margin:14px 12px 0;max-width:68ch}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style></head><body><main>
+<canvas id="sea" width="180" height="120" tabindex="0" role="application" aria-label="The water. Play notes with the three rows of letter keys, or tap the water."></canvas>
+<div class="bar">
+<label for="place">Place (any name)<input id="place" maxlength="12" autocomplete="off" spellcheck="false"></label>
+<span id="levels" role="group" aria-label="Level"></span><button id="again">Start again</button><button id="else">Somewhere else</button><button id="keys" aria-pressed="true">Show keys</button><button id="mute" aria-pressed="false">Mute</button>
+</div>
+<p id="say" aria-live="polite">Play a note to set out.</p>
+<p>Each note falls as a drop, and its ring pushes the boat away. Drop behind him to send him on, above or below to turn him. Close drops push hardest. Pick up the three lanterns, miss the rocks, and pass through the torii. If you stop playing, mist hides the rocks. The clouds show the wind, and it carries him too.</p>
+<p>The three rows of letters are the water: top row far, bottom row near, left to right as they lie. Hold Shift for a louder note and a wider ring. On a phone, tap the water. Five shores, each in its own key. The moon (by day, the sun) shows how far along the way he is, and sets at the last; then the whole way plays back as one piece. The numbers go straight to a level.</p>
+</main>
+<script>
+{
+const FONT=@@FONT@@;
+const W=180,H=120,LH=50,cv=document.getElementById('sea'),cx=cv.getContext('2d'),im=cx.createImageData(W,H),fb=new Uint8Array(W*H);
+const $=i=>document.getElementById(i),TAU=Math.PI*2;
+/* inks: 0 ground, 1 moon, 2 its dim, 3 hills, 4 water, 5 water faint, 6 gate, 7 white, 8 rock, 9 lantern, 10 near track, 11 faint, 12 the carpincho */
+const INK=[[0,0xffd020,0x8a7010,0x40c060,0x88c0ff,0x365070,0xff58b0,0xf0f0f0,0xa8a8b0,0xff9028,0x60ff80,0x404040,0xd8a070],
+[0xece8dc,0x643c08,0xa08a66,0x105422,0x1e328c,0x98a0b8,0x8c102e,0x222222,0x55555a,0xb04a00,0x105422,0xb8b4a8,0x643c08]];
+let day=false;
+const theme=()=>{const t=document.documentElement.dataset.theme;day=t?t==='light':matchMedia('(prefers-color-scheme: light)').matches};
+theme();new MutationObserver(theme).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+matchMedia('(prefers-color-scheme: light)').addEventListener('change',theme);
+
+/* ---- Tessera's pictures ---- */
+const PICS=[0x401,0x7FF,0x3FE,0x124,0x7FF,0x104,0x104,0x104,0x104,0x38E,0x1FC,0x272,0x4F9,0x4F9,0x471,0x5FD,0x376,0x7FF,0x7FF,0x3FE,
+0x20,0x20,0x70,0x104,0xF8,0x50,0x202,0x1FC,0x88,0x401,0x3FE,0x104,0x104,0x3FE,0x20,0xF8,0x3FE,0x18C,0x1FC,0x70,0x70,0x70,0x1FC,0x3FE,
+0x78,0x1FE,0x20,0x3E0,0x7F7,0x5F,0x60,0x20,0x20,0x70,0x2A0,0x5D4,0xBEA,0x15F4,0xAEA,0x4A8,0xC0,0x40,0x40,0xE0];
+const PIC=[[0,0,0],[0,11,10],[10,11,10],[20,11,14],[34,11,10],[44,11,10],[54,13,10]],PINK=[0,6,1,6,9,3,6];
+const BOAT=["................p....","..hhh...........p....",".hhhhh.....rrrr.cc...","..mm......rrrrrrcc...","..mm......r....r...##","#####################",".##################.."];
+/* the carpincho and its yuzu: Carpincho's own (src/sprites.h) */
+const CARP=['                    ##', '                    ###', '                    #.#', '                    ##########', '                   #############', '                  ##############.', '                  ########..#####', '                 ################', '        ###      ################', '     ########### ###.############', '   ####..###..######.########...#', '  ##################.##########', '  ##..###..###..####.#####', ' ###################.###', ' #####################', '#####################'],YUZU=['   oo', '  ####', ' #.####', ' ######', ' ######', '  ####'];
+const sin8=a=>{const u=a&255,i=u>>2,f=u&3,s=k=>Math.round(127*Math.sin((k&63)*TAU/64));return (s(i)*(4-f)+s(i+1)*f)/4|0};
+const hash=s=>{let h=0x811c9dc5;for(const c of s)h=Math.imul(h^c.charCodeAt(0),0x01000193);h^=h>>>15;h=Math.imul(h,0x2C1B3C6D);return (h^h>>>13)>>>0};
+const rng=s=>()=>{s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return ((t^t>>>14)>>>0)/4294967296};
+
+/* ---- a place, from its name ---- */
+const WORDS=['MOSS','HERON','LOW TIDE','KASA','SALT','PLUM RAIN','DRIFT','OXBOW','REEDS','INLAND','SLOW BELL','KITE','FERRY','STILL','EMBER','WREN'];
+let P,G,name='MOSS';
+const hillAt=(x,h)=>{let a=(2+(h>>>16&3)+(sin8(x*(2+(h&3))+(h>>>5&255))+(sin8(x*(5+(h>>>2&7))+(h>>>5&255)*3)/2|0))*(5+(h>>>13&3)*2))>>7,b=(sin8(x*2+(h>>>20&255))*(4+(h>>>28&7))>>7)-2;if(!(h>>>18&3)&&b>0)a+=b;return Math.max(0,Math.min(15,a))};
+/* ---- the levels: a key each (semitones), the wind (dots a second, right is +) ---- */
+const LV=[
+  {n:'THE CROSSING',key:0,rocks:4,clouds:2,wind:()=>1.5,say:'Pick up the lanterns, miss the rocks, and pass through the torii.'},
+  {n:'THE CARPINCHO',key:5,rocks:3,clouds:2,wind:()=>1.5,say:'The carpincho. It is only curious: it swims to your last note, and pushes whatever is in the way.'},
+  {n:'WIND',key:-2,rocks:4,clouds:5,wind:t=>8*Math.sin(t*TAU/24+.5),say:'Wind. Watch the clouds. The way they blow, he goes.'},
+  {n:'ECHO',key:3,rocks:4,clouds:2,wind:()=>1.5,say:'Echo. Every drop falls again a moment later, so each note pushes twice.'},
+  {n:'STILL WATER',key:0,rocks:2,clouds:0,notes:14,wind:()=>0,say:'Still water. No wind, and fourteen notes. He glides further here.'},
+];
+const DRAG=lv=>lv===4?.42:.75,BAR=60/90*4;
+function makePlace(n,lv){
+  const h=hash(lv?n+'/'+lv:n),r=rng(h),hill=[];for(let x=0;x<W;x++)hill.push(hillAt(x,h));
+  const e0=2+(r()*5|0),el=lv===4?2:e0===2?5:e0,w=PIC[el][1];let best=1e9,gx=60,gp=3;
+  for(let x=20;x<=W-40-w;x++){const s=hill.slice(x,x+w),lo=Math.min(...s),hi=Math.max(...s),c=(hi-lo)*64+(lo<3?512:0)+Math.abs(x-60);if(c<best){best=c;gx=x;gp=Math.max(3,hi)}}
+  for(let x=0;x<W;x++){const d=x<gx?gx-x:x>gx+w-1?x-gx-w+1:0;if(d<=3)hill[x]=Math.max(hill[x],gp-d)}
+  const gate=77+r()*22|0,start=68+r()*34|0;
+  /* the rocks: evenly along the way, and each in its own band of the water, far to near, the bands shuffled: never in a row or a plain slope */
+  const NR=LV[lv].rocks,gap=NR===4?27:NR===3?37:52,m=gate+1.5,rocks=[],lamps=[],band=[...Array(NR).keys()];
+  do for(let i=NR-1;i>0;i--){const k=r()*(i+1)|0;[band[i],band[k]]=[band[k],band[i]]}while(NR>2&&(band.every((b,i)=>!i||b>band[i-1])||band.every((b,i)=>!i||b<band[i-1])));
+  for(let i=0;i<NR;i++){
+    const x=(NR===2?56:42)+i*gap+r()*9,h=48/NR;let y=64+(band[i]+.15+r()*.7)*h;
+    if(x>118&&Math.abs(y-m)<14){const mean=rocks.reduce((n,o)=>n+o.y,0)/rocks.length;y=m+14>112||m-14>62&&Math.abs(m-14-mean)>Math.abs(m+14-mean)?m-14:m+14}       /* never in the torii's mouth */
+    rocks.push({x,y,w:6+(r()*3|0),s:r()*99|0,hit:0});
+  }
+  for(let i=0;i<3;i++){                                        /* a lantern beside a rock, clear of them all */
+    const x0=NR===2?[34,78,122][i]:rocks[i].x+14;let x=x0,y=85,best=-1e9;
+    for(let t=0;t<40;t++){const a=Math.min(128,x0-6+r()*12),b=67+r()*36,
+      c=Math.min(24,...rocks.map(o=>Math.hypot(a-o.x,(b-o.y)*2)-o.w))+Math.min(0,...lamps.map(o=>Math.hypot(a-o.x,(b-o.y)*2)-30));if(c>best+.01){best=c;x=a;y=b}}
+    lamps.push({x,y,got:false});
+  }
+  const q=rng(hash(n+'*')),stars=[];for(let i=0;i<34;i++)stars.push([2+q()*176|0,12+q()*32|0,q()<.3,q()*8|0]);   /* one sky for the whole way */
+  return {name:n,hill,el,gx,gate,start,rocks,lamps,stars};
+}
+const SPT=60/90/4,NC=10,colX=c=>11+c*15.5,rowY=[62,85,108];
+let S=null,runs=[];                                            /* S: on the way from one shore to the next. runs: each level as it was played */
+const sky={cl:0,cov:2,stars:7,p:0};
+/* the moon: how far along the whole way, 0 .. 1; pushed back, it waits for him */
+const along=()=>S?(S.to==='loop'&&G.lv<=S.G.lv?1:G.lv/LV.length):(G.lv+Math.max(0,Math.min(1,(G.far-16)/141)))/LV.length;
+function make(lv,run){
+  const p=run?run.P:makePlace(name,lv),far=p.start>85?66:106;
+  const g={lv,mode:'ready',t:0,x:16,y:p.start,vx:0,vy:0,planks:3,lamps:0,drops:[],later:[],far:16,in:false,rip:0,quiet:0,mist:0,rec:[],path:[],why:'',flash:0,rp:0,rn:0,clock:0,c:null,z:null};
+  if(lv===1){g.c={x:122,y:far,vx:0,vy:0,tx:122,ty:far,f:-1,mode:'seek',t:0};g.z={x:84,y:172-far,vx:0,vy:0,on:true};
+    for(const [m,a] of[[g.c,20],[g.z,12]])for(let i=0;i<30&&p.rocks.some(o=>Math.hypot(m.x-o.x,(m.y-o.y)*2)<o.w+a);i++){m.x-=3;if(m.x<70){m.x=130;m.y=174-m.y}}g.c.tx=g.c.x;g.c.ty=g.c.y}
+  if(run){g.mode='loop';g.run=run;g.lamps=run.lamps;g.planks=run.planks}
+  return {P:p,G:g};
+}
+function load(lv){lastRow.fill(-9);const o=make(lv);P=o.P;G=o.G;S=null;say(lv?LV[lv].say:'Play a note to set out.');marks()}
+function travel(o){                                            /* the next shore comes in from the right, in a bar */
+  S={P,G,t:0,x:G.x,y:G.y,to:o.G.mode};P=o.P;G=o.G;lastRow.fill(-9);G.mode='scroll';G.x=S.x;G.y=S.y;marks();
+}
+const marks=()=>document.querySelectorAll('#levels button').forEach((b,i)=>b.setAttribute('aria-pressed',i===G.lv));
+const say=s=>{if($('say').textContent!==s)$('say').textContent=s};
+
+/* ---- sound: a pluck a note, an echo after it ---- */
+let ac,out,echo,muted=false;
+function audio(){
+  if(ac){if(ac.state==='suspended')ac.resume();return}
+  const A=window.AudioContext||window.webkitAudioContext;if(!A)return;
+  ac=new A();out=ac.createGain();out.gain.value=muted?0:.5;const lim=ac.createDynamicsCompressor();out.connect(lim).connect(ac.destination);
+  echo=ac.createGain();const d=ac.createDelay(2),f=ac.createGain(),lp=ac.createBiquadFilter();d.delayTime.value=SPT*3;f.gain.value=.45;lp.frequency.value=1500;
+  echo.connect(d).connect(lp).connect(f).connect(d);lp.connect(out);
+}
+function tone(hz,type,at,dec,vol,pan,wet){
+  if(!ac)return;const o=ac.createOscillator(),g=ac.createGain(),p=ac.createStereoPanner?ac.createStereoPanner():ac.createGain(),t=ac.currentTime+at;
+  o.type=type;o.frequency.value=hz;if(p.pan)p.pan.value=pan;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+.006);g.gain.exponentialRampToValueAtTime(.0004,t+dec);
+  o.connect(g).connect(p);p.connect(out);const s=ac.createGain();s.gain.value=wet;p.connect(s).connect(echo);o.start(t);o.stop(t+dec+.05);
+}
+const HIRA=[0,2,3,7,8],hz=m=>440*2**((m-69)/12);
+const pitch=(c,r)=>LV[G.lv].key+[69,57,45][r]+12*(c/5|0)+HIRA[c%5];
+function voice(c,r,v){
+  const f=hz(pitch(c,r)),pan=(c-4.5)/6,a=v>1?.34:.22*v;
+  if(r===0){tone(f,'sine',0,1.6,a,pan,.6);tone(f*3.01,'sine',0,.35,a*.25,pan,.4)}
+  else if(r===1){tone(f,'triangle',0,1.1,a*1.2,pan,.45);tone(f*2,'sine',0,.3,a*.4,pan,.3)}
+  else{tone(f,'triangle',0,1.5,a*1.7,pan*.5,.2);tone(f*2,'sine',0,.5,a*.4,pan*.5,.2)}
+}
+const knock=()=>{tone(92,'square',0,.12,.22,0,.3);tone(61,'triangle',.01,.3,.5,0,.1)};
+const huff=()=>{tone(196,'triangle',0,.18,.3,0,.3);tone(262,'triangle',.11,.25,.3,0,.4)};
+const chime=n=>[0,7,12].forEach((k,i)=>tone(hz(81+LV[G.lv].key+k+HIRA[n]),'sine',i*.07,1.4,.13,.2,.7));
+
+/* ---- the rain ---- */
+const FALL=.28,SPEED=34,lastRow=[-9,-9,-9],reach=v=>v>1?66:52,push=v=>v>1?21:15,TURN=.9,AFTER=SPT*6;
+function rain(x,y,c,r,v,ghost,again){
+  G.drops.push({x,y,r:-FALL,v,row:r,hit:false,ghost,again});if(G.drops.length>18)G.drops.shift();voice(c,r,again?.5:v);
+  if(G.lv===3&&!again)G.later.push({t:G.clock+AFTER,x,y,c,r,v,ghost});
+}
+function play(c,r,v,x,y){
+  audio();
+  if(G.mode!=='ready'&&G.mode!=='play')return;
+  if(G.clock-lastRow[r]<.16&&G.clock>=lastRow[r])return;
+  if(LV[G.lv].notes&&G.rec.length>=LV[G.lv].notes)return;
+  lastRow[r]=G.clock;
+  if(G.mode==='ready'){G.mode='play';if(!G.lv)say(LV[0].say)}
+  x=x??colX(c);y=y??rowY[r];
+  G.rec.push({t:G.t,c,r,v,x,y});G.quiet=0;rain(x,y,c,r,v,false);if(G.c){G.c.tx=x;G.c.ty=y}
+}
+function end(why){
+  G.mode='over';G.why=why;
+  say({HOLED:'Three rocks, and the boat is holed.',NOTES:'That was the last note, and he has come to rest.'}[why]+' Start this level again, or press Enter.');
+}
+function land(){
+  const g=G,T=Math.max(g.rec[g.rec.length-1].t+.01,g.path.length/20+.8);
+  runs[g.lv]={lv:g.lv,P,lamps:g.lamps,planks:g.planks,path:g.path,T:g.t,loop:Math.ceil(T/BAR)*BAR,notes:g.rec.map(n=>({...n,t:Math.round(n.t/SPT)*SPT}))};
+  chime(0);chime(3);
+  if(g.lv<LV.length-1){travel(make(g.lv+1));say(LV[G.lv].say);return}
+  const a=runs.filter(Boolean),sum=k=>a.reduce((n,q)=>n+k(q),0);
+  say(`Home, by way of ${a.length} ${a.length===1?'shore':'shores'}: ${sum(q=>q.lamps)} of ${a.length*3} lanterns, ${sum(q=>q.notes.length)} notes. This is the piece you played.`);
+  travel(make(a[0].lv,a[0]));
+}
+function away(o,vx,vy,k,d,key){                                /* a ring reaches something afloat: once */
+  if(d[key]||d.r<0)return;const dx=o.x-d.x,dy=(o.y-d.y)*2,q=Math.hypot(dx,dy);
+  if(d.r>=q){d[key]=true;if(q<reach(d.v)&&q>1){const j=push(d.v)*k*(1-q/reach(d.v)*.75);o.vx+=dx/q*j;o.vy+=dy/q*j*TURN}}
+}
+function water(g,dt){                                          /* what goes on by itself: rings, ripples */
+  g.clock+=dt;g.rip+=dt*(g.mode==='ready'?2.5:8);g.flash=Math.max(0,g.flash-dt);
+  for(const d of g.drops)d.r+=dt*(d.r<0?1:SPEED);
+  g.drops=g.drops.filter(d=>d.r<reach(d.v));
+}
+function animal(dt){
+  const c=G.c,z=G.z;c.t=Math.max(0,c.t-dt);
+  if(c.mode!=='seek'&&!c.t){if(c.mode==='yuzu'){z.on=false}c.mode='seek';c.tx=c.x;c.ty=c.y}
+  let tx=c.tx,ty=c.ty;
+  if(c.mode==='seek'&&z.on){const q=Math.hypot(z.x-c.x,(z.y-c.y)*2);if(q<34||c.n>2){tx=z.x;ty=z.y}if(q<11){c.mode='yuzu';c.t=9;chime(2);say('It has found a yuzu. It is busy now.')}}
+  if(c.mode==='seek'){const dx=tx-c.x,dy=(ty-c.y)*2,q=Math.hypot(dx,dy);if(q>5){c.vx+=dx/q*24*dt;c.vy+=dy/q*15*dt}}
+  const k=Math.exp(-1.6*dt),kz=Math.exp(-dt);c.vx*=k;c.vy*=k;c.x+=c.vx*dt;c.y+=c.vy*dt;z.vx*=kz;z.vy*=kz;z.x+=z.vx*dt;z.y+=z.vy*dt;
+  z.x=Math.max(8,Math.min(150,z.x));z.y=Math.max(58,Math.min(114,z.y));
+  for(const o of P.rocks)for(const [m,a] of[[c,o.w+13],[z,o.w+4]]){const dx=m.x-o.x,dy=(m.y-o.y)*2,q=Math.hypot(dx,dy)||1;if(q<a){m.x=o.x+dx/q*a;m.y=o.y+(dy/q||.1)*a/2}}
+  c.x=Math.max(15,Math.min(140,c.x));c.y=Math.max(64,Math.min(113,c.y));
+  if(Math.abs(c.vx)>2)c.f=c.vx<0?-1:1;
+  const dx=G.x-c.x,dy=G.y-c.y;
+  if((dx/23)**2+(dy/8)**2<1){
+    if(c.mode==='seek'){const back=dx<0;G.vx+=back?-46:30;G.vy+=dy<0?-5:5;c.mode='happy';c.n=(c.n||0)+1;c.t=1+c.n*3;c.vx*=.2;c.vy*=.2;c.f=back?-1:1;huff();
+      say(back?'It says hello, and pushes him back.':'It says hello, and pushes him on.')}
+    c.x-=Math.sign(dx||1)*9*dt;c.y-=Math.sign(dy||1)*9*dt;       /* it makes room */
+  }
+}
+/* the fish, LANDSCAPE's: out, over and back, whenever it likes. It touches nothing and makes no sound */
+let fish=null,fishIn=8+Math.random()*14;const FISH=1.1;
+function swim(dt){
+  if(S){fish=null;return}
+  if(fish){fish.t+=dt;if(fish.t>FISH+.9)fish=null;return}
+  if((fishIn-=dt)>0)return;fishIn=12+Math.random()*24;
+  for(let i=0;i<20;i++){const f={t:0,x:22+Math.random()*112,y:64+Math.random()*46,d:Math.random()<.5?-1:1};
+    if([G,...P.rocks,...P.lamps,...(G.c?[G.c]:[])].every(o=>Math.hypot(o.x-f.x,(o.y-f.y)*2)>30)){fish=f;return}}
+}
+function leap(){
+  const f=fish,u=f.t/FISH,at=v=>[f.x+f.d*(v-.5)*20,f.y-13*Math.sin(Math.PI*v)];
+  const splash=(x,t)=>{if(t<0||t>.8)return;const q=1+t*7;for(let a=0;a<12;a++)if(t<.45||a&1)px(Math.round(x+q*Math.cos(a*TAU/12)),Math.round(f.y+q*.4*Math.sin(a*TAU/12)),5)};
+  splash(f.x-f.d*10,f.t);splash(f.x+f.d*10,f.t-FISH);
+  if(u<1){const s=u<.4?-1:u>.6?1:0,[x,y]=at(u).map(Math.round),dot=(a,b,c)=>{if(y+b<=f.y)px(x+a*f.d,y+b,c)};   /* nose first */
+    dot(2,s,7);dot(1,s,7);dot(1,0,7);dot(0,0,7);dot(0,-1,7);dot(-1,-s,7);dot(-2,-s,7);dot(-3,-s-1,7);dot(-3,-s+1,7)}
+}
+/* the torii's line, near post to far post, and its opening: the bow goes between the posts, or it knocks and he comes back */
+const BOW=10,line=y=>Math.min(165,146.5+Math.max(0,P.gate+9-y)*1.37),LO=-2,HI=5;
+function torii(){
+  const q=G.x+BOW-line(G.y),d=G.y-P.gate;
+  if(q<=0){G.in=false;return}
+  if(!G.in){
+    if(d>=LO&&d<=HI)G.in=true;
+    else{G.x-=q;if(G.vx>3){G.flash=.25;knock();say('He knocked the torii. Bring him in between the posts.')}G.vx=-Math.abs(G.vx)*.6-2;return}
+  }
+  if(d<LO){G.y=P.gate+LO;G.vy=Math.abs(G.vy)*.3}if(d>HI){G.y=P.gate+HI;G.vy=-Math.abs(G.vy)*.3}
+}
+const ease=u=>u<.5?2*u*u:1-(2-2*u)**2/2;
+function step(dt){
+  water(G,dt);swim(dt);
+  const lv=LV[G.lv],w=S?LV[S.G.lv].wind(S.G.t)*(1-S.t/BAR)+lv.wind(0)*(S.t/BAR):lv.wind(G.t);
+  sky.cl+=w*dt*2;sky.cov+=(lv.clouds-sky.cov)*Math.min(1,dt*1.5);G.w=w;
+  G.far=Math.max(G.far,S?0:G.x);{const p=along();if(p<sky.p-.5)sky.p=p;else sky.p+=(p-sky.p)*Math.min(1,dt*1.5)}
+  sky.stars+=((G.quiet>4||G.mode==='over'||G.mode==='loop'?34:7)-sky.stars)*dt*.8;
+  if(S){
+    water(S.G,dt);S.t+=dt;const e=ease(Math.min(1,S.t/BAR));G.x=S.x+(16-S.x)*e;G.y=S.y+(P.start-S.y)*e*e;
+    S.G.x=G.x+W*e;S.G.y=G.y;S.G.lost=(S.G.mist*=.95);
+    if(S.t>=BAR){G.mode=S.to;G.x=16;G.y=P.start;S=null}
+    return;
+  }
+  for(const q of G.later)if(G.clock>=q.t&&!q.done){q.done=true;if(G.mode==='play'||G.mode==='loop')rain(q.x,q.y,q.c,q.r,q.v,q.ghost,true)}
+  G.later=G.later.filter(q=>!q.done);
+  if(G.mode==='play'){
+    for(const d of G.drops){away(G,0,0,d.again?.85:1,d,'hit');if(G.c){away(G.c,0,0,.45,d,'hc');away(G.z,0,0,.7,d,'hz')}}
+    G.t+=dt;G.quiet+=dt;
+    const m=G.quiet>2.5&&!lv.notes;G.mist+=((m?1:0)-G.mist)*Math.min(1,dt*(m?.5:2.5));
+    G.vy+=(P.gate+1.5-G.y)*.45*Math.max(0,Math.min(1,(G.x-122)/20))*dt;   /* near the torii the water draws him towards the opening, gently */
+    const k=Math.exp(-DRAG(G.lv)*dt);G.vx*=k;G.vy*=k;G.x+=(G.vx+w)*dt;G.y+=G.vy*dt;
+    if(G.x<11){G.x=11;G.vx=Math.abs(G.vx)*.4}if(G.y<65){G.y=65;G.vy=Math.abs(G.vy)*.4}if(G.y>105){G.y=105;G.vy=-Math.abs(G.vy)*.4}
+    if(G.c)animal(dt);
+    for(const r of P.rocks){
+      r.hit=Math.max(0,r.hit-dt);const dx=G.x-r.x,dy=(G.y-r.y)*2,a=r.w+6,q=Math.hypot(dx,dy);
+      if(q<a){const nx=dx/(q||1),ny=dy/(q||1),vn=G.vx*nx+G.vy*2*ny;G.x=r.x+nx*a;G.y=r.y+ny*a/2;
+        if(vn<0){G.vx-=1.6*vn*nx;G.vy-=.8*vn*ny}
+        if(!r.hit&&vn<-5){r.hit=1.5;G.planks--;G.flash=.5;knock();if(G.planks<=0)return end('HOLED');say(`He hit a rock. ${G.planks} ${G.planks===1?'plank':'planks'} left.`)}}
+    }
+    P.lamps.forEach(l=>{if(!l.got&&Math.hypot(G.x-l.x,(G.y-l.y)*1.3)<13){l.got=true;G.lamps++;chime(G.lamps);say(`${G.lamps} of 3 lanterns.`)}});
+    if(G.path.length<=G.t*20)G.path.push([G.x,G.y,G.c&&{...G.c},G.z&&{...G.z}]);
+    torii();if(G.in&&G.x>line(G.y)+2)return land();
+    if(lv.notes&&G.rec.length>=lv.notes&&!G.drops.length&&Math.hypot(G.vx,G.vy)<1.2)return end('NOTES');
+  }else if(G.mode==='loop'){                                   /* the way again, on the grid, one shore after another */
+    const u=G.run;while(G.rn<u.notes.length&&u.notes[G.rn].t<=G.rp){const n=u.notes[G.rn++];rain(n.x,n.y,n.c,n.r,n.v,true)}
+    G.rp+=dt;G.t=Math.min(u.T,G.rp);
+    const q=u.path[G.rp*20|0];
+    if(q){G.x+=(q[0]-G.x)*Math.min(1,dt*9);G.y+=(q[1]-G.y)*Math.min(1,dt*9);if(q[2]){G.c={...q[2]};G.z={...q[3]}}}
+    else{G.x=Math.min(172,G.x+12*dt);G.y+=(P.gate+1.5-G.y)*dt}
+    if(G.rp>=u.loop){const a=runs.filter(Boolean),i=a.indexOf(u);travel(make(a[(i+1)%a.length].lv,a[(i+1)%a.length]))}
+  }
+}
+
+/* ---- the picture ---- */
+let OX=0,hs=[];
+const px=(x,y,c)=>{x=Math.floor(x+OX);y=Math.floor(y);if(x>=0&&x<W&&y>=0&&y<H)fb[y*W+x]=c};
+const fill=(x,y,w,h,c)=>{for(let j=0;j<h;j++)for(let i=0;i<w;i++)px(x+i,y+j,c)};
+const text=(s,x,y,c)=>{for(const ch of s){const g=FONT[ch.charCodeAt(0)-32]||FONT[0];for(let r=0;r<7;r++)for(let i=0;i<5;i++)if(g[r]>>(4-i)&1)px(x+i,y+r,c);x+=6}};
+const mid=(s,y,c)=>{const w=s.length*6-1,x=(W-w)>>1;fill(x-3,y-2,w+6,11,0);text(s,x,y,c)};
+const top=x=>LH-(hs[x]||0),foot=x=>LH-P.hill[x];
+function disc(x0,y0,r,c){for(let y=-r;y<=r;y++){let w=0;while((w+1)**2+y*y<=r*r+r)w++;for(let x=x0-w;x<=x0+w;x++)if(x>=0&&x<W&&y0+y<top(x))px(x,y0+y,c)}}
+function thing(el,x,y,c,s,refl){                               /* y its foot */
+  const [o,w,h]=PIC[el];
+  for(let r=0;r<h*s;r++)for(let i=0;i<w*s;i++)if(PICS[o+(r/s|0)]>>(w-1-(i/s|0))&1){px(x+i,y-h*s+1+r,c);
+    if(refl){const yy=y+(h*s-r);if((x+i+yy&1)&&yy<y+h*s*.8)px(x+i+(((G.rip|0)+(yy>>1))%3-1),yy,refl)}}
+}
+const BAYER=[0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5],dith=(x,y)=>(BAYER[(y&3)*4+(x&3)]+.5)/16;
+/* a bank of mist, LANDSCAPE's: sparse dots, thickest in the middle, drifting */
+function bank(x0,y0,rx,ry,m){
+  if(m<.04)return;const sh=G.clock*2.8|0;
+  for(let y=-ry;y<=ry;y++)for(let x=-rx;x<=rx;x++){const f=1-Math.abs(y)/(ry+1),g=1-(x/rx)**2,X=x0+x|0,Y=y0+y|0;if(Y<H&&dith(X+sh+(Y&1)*2,Y)<m*f*g*.42)px(X,Y,5)}
+}
+function rock(k){                                              /* a tall shoulder and a low one, lit from the left */
+  const m=(k.s%5-2)*.18,hs=[];
+  for(let x=-k.w-1;x<=k.w+1;x++){const u=x/(k.w+1),a=1-Math.abs(u-m)*1.5,b=.62-Math.abs(u+m*2-(m<0?-.55:.55))*1.3;hs.push(Math.max(0,Math.max(a,b)*k.w*1.25+((k.s*7+x*5&3)-1)*.5)|0)}
+  for(let i=0;i<hs.length;i++){const x=i-k.w-1,h=hs[i],l=hs[i-1]??-1,rr=hs[i+1]??-1;if(!h)continue;
+    for(let y=-h;y<=1;y++){const X=k.x+x|0,Y=k.y+y|0;if(dith(X,Y)<G.mist*.8)continue;
+      const edge=y===-h||-y>l||-y>rr,sun=x<(m*k.w)+(y+h)*.35;px(X,Y,edge?8:sun?((X+Y&1)?8:0):(X+Y&1)?11:0)}}
+  if(G.mist<.5)for(let x=-k.w-2;x<=k.w+2;x+=2)px(k.x+x+((G.rip|0)%2),k.y+2,4);
+  bank(k.x,k.y-2,k.w+15,8,G.mist);
+}
+/* the torii at an angle, standing in the water: a far post, a near one, the beams from one to the other over the boat */
+function post(x,y,h,w){
+  fill(x-1,y-h+9,w+2,h-9,0);fill(x,y-h,w,h+1,6);
+  for(let i=1;i<8;i++)for(let k=0;k<w;k++)if(x+k+i&1)px(x+k+((G.rip|0)+(i>>1))%3-1,y+1+i,5);
+  for(let k=-3;k<w+3;k++)if(k<0||k>=w)px(x+k,y+(k<-1||k>w?0:1),4);
+}
+function beams(){
+  const g=P.gate,at=x=>g-20-(x-146)*8/21,bow=x=>4*((x-156.5)/18.5)**2;
+  for(let x=137;x<=176;x++)fill(x,Math.round(at(x)-6-bow(x)),1,6,0);
+  for(let x=141;x<=171;x++)fill(x,Math.round(at(x)+3),1,4,0);
+  for(let x=138;x<=175;x++)fill(x,Math.round(at(x)-5-bow(x)),1,x<140||x>173?3:4,6);
+  for(let x=142;x<=170;x++)fill(x,Math.round(at(x)+4),1,2,6);
+  for(let x=145;x<148;x++)fill(x,Math.round(at(x))-3,1,8,6);for(let x=166;x<168;x++)fill(x,Math.round(at(x))-3,1,8,6);
+  fill(156,Math.round(at(156))-2,2,7,6);
+}
+function boat(){
+  const x0=Math.round(G.x)-10,y0=Math.round(G.y)-5,lit=G.x>120||G.lamps>0,wob=G.flash>0?((G.flash*20|0)&1):0;
+  if(G.mode==='over'&&G.why==='HOLED'){for(let i=0;i<21;i+=3)px(x0+i,y0+5+(i%2),7);return}
+  fill(x0-1,y0+4,23,4,0);
+  BOAT.forEach((s,r)=>[...s].forEach((ch,c)=>{if(ch==='.')return;px(x0+c,y0+r+wob,ch==='c'?(lit?9:2):ch==='h'||ch==='m'?1:7);if(r>=5&&(x0+c+r&1))px(x0+c,y0+12-r+1,5)}));
+}
+function carp(){
+  const c=G.c,z=G.z,x0=Math.round(c.x)-17,y0=Math.round(c.y)-13+(c.mode==='happy'&&(G.clock*3|0)&1),at=(i,j)=>(CARP[j]||'')[c.f<0?33-i:i]||' ';
+  for(let j=0;j<16;j++)for(let i=0;i<34;i++){const p=at(i,j);if(p==='#'||p==='.')px(x0+i,y0+j,p==='#'?12:0);else if('#'.includes(at(i-1,j))||'#'.includes(at(i+1,j))||'#'.includes(at(i,j+1)))px(x0+i,y0+j,0)}
+  for(let i=-15;i<=15;i++)if(((i+(G.rip|0))%7+7)%7<5)px(c.x+i,y0+16,4);
+  for(let j=0;j<5;j++)for(let i=0;i<34;i++)if(at(i,14-j)==='#'&&(i+j&1))px(x0+i+((G.rip|0)+(j>>1))%3-1,y0+18+j,5);
+  if(c.mode==='yuzu')yuzu(c.x+c.f*6,y0+1);
+}
+function yuzu(x,y){YUZU.forEach((s,j)=>[...s].forEach((ch,i)=>{if(ch!==' ')px(x-3+i,y-6+j,ch==='#'?1:ch==='o'?3:7)}))}
+function scene(withBoat){                                      /* one shore's things, in its own dots */
+  {const w=PIC[P.el][1],fy=foot(P.gx+(w>>1));for(const [a,b] of[[1,0],[-1,0],[0,-1]])thing(P.el,P.gx+a,fy+b,0,1);thing(P.el,P.gx,fy,PINK[P.el],1);for(let r=0;r<8;r++)for(let i=0;i<w;i++){const q=PIC[P.el],s=PICS[q[0]+q[2]-1-r];if(s>>(w-1-i)&1&&(i+r&1))px(P.gx+i+(((G.rip|0)+(r>>1))%3-1),LH+1+r,5)}}
+  for(const q of G.later){const a=(G.clock*6|0)&1;for(const [i,j] of a?[[-2,0],[2,0],[0,-2],[0,2]]:[[-1,-1],[1,1],[-1,1],[1,-1]])px(q.x+i,q.y+j,TRACK[q.r])}
+  for(const d of G.drops){
+    if(d.r<0){fill(d.x,d.y+d.r*34,1,3,TRACK[d.row]);continue}
+    const f=d.r/reach(d.v),n=14+d.r*4|0;
+    for(const g of d.v>1?[0,4]:[0]){const r=d.r-g;if(r>0)for(let a=0;a<n;a++){if((f>.6||d.again)&&a&1||f>.85&&a&2)continue;const t=a*TAU/n,y=Math.round(d.y+r*.5*Math.sin(t));if(y>LH)px(Math.round(d.x+r*Math.cos(t)),y,TRACK[d.row])}}
+  }
+  const s=P.rocks.map(k=>[k.y,()=>rock(k)]);
+  if(withBoat)s.push([G.y,boat]);
+  if(G.c)s.push([G.c.y+1,carp]);
+  if(G.z&&G.z.on&&G.c.mode!=='yuzu')s.push([G.z.y,()=>{yuzu(G.z.x,G.z.y+((G.clock*1.7|0)&1));for(let i=-4;i<4;i++)px(G.z.x+i,G.z.y+2,2)}]);
+  P.lamps.forEach((l,i)=>{if(!l.got)s.push([l.y,()=>{const b=(G.clock*1.5+i|0)&1,x=l.x|0,y=(l.y|0)-b;fill(x-3,y-6,7,9,0);fill(x-1,y-5,3,1,9);fill(x-2,y-4,5,4,9);fill(x-1,y-3,3,2,1);fill(x-3,y,7,1,7);for(let k=-2;k<=2;k+=2)px(x+k,l.y+3,2)}])});
+  if(fish&&withBoat&&!S)s.push([fish.y,leap]);
+  s.push([P.gate-6,()=>post(166,P.gate-6,20,2)],[P.gate+9,()=>{post(145,P.gate+9,27,3);beams()}]);
+  s.sort((a,b)=>a[0]-b[0]).forEach(e=>e[1]());
+}
+function clouds(){                                             /* LANDSCAPE's bands of dashes; they go as the wind goes */
+  for(let i=0;i<5;i++){const a=Math.min(1,sky.cov-i+.1);if(a<=0)continue;const w=(20+i*11%17)*a,x=((i*61+30+sky.cl*(1+i%3*.15))%(W+50)+W+50)%(W+50)-25,y=15+i*13%19;
+    for(let r=0;r<3;r++){const h=w*(.45+r*.28)/1.01;for(let k=-Math.round(h/2)*2;k<=h;k+=2)if(y+r*2<top(Math.max(0,Math.min(W-1,Math.round(x+k)))))px(Math.round(x)+k*.8+r*2*(i&1?1:-1),y+r*2,2)}}
+  const f=Math.abs(G.w||0);if(f>2)for(let i=0;i<f*2;i++){const x=((i*53+sky.cl*2.2)%W+W)%W,y=57+i*23%60;fill(x,y,2+f/3|0,1,5)}   /* and on the water when it blows */
+}
+const ROWS=['QWERTYUIOP','ASDFGHJKL;','ZXCVBNM,./'],TRACK=[1,4,10];
+let keysOn=!matchMedia('(pointer: coarse)').matches;
+function draw(){
+  fb.fill(0);
+  const e=S?ease(Math.min(1,S.t/BAR)):0,sh=Math.round(W*e);
+  hs=P.hill;if(S){const a=S.P.hill,b=P.hill;hs=[];for(let x=0;x<W;x++){const w=x+sh;if(w<W-20)hs.push(a[w]);else if(w>W+20)hs.push(b[w-W]);else{const k=(w-W+20)/40;hs.push(Math.round(a[Math.min(w,W-1)]*(1-k)+b[Math.max(0,w-W)]*k))}}}
+  const p=sky.p,mx=Math.round(12+p*156),my=Math.round(46-27*Math.sin(p*Math.PI));
+  P.stars.forEach(([x,y,b,k],i)=>{if(!day&&i<sky.stars&&y<top(x)&&Math.hypot(x-mx,y-my)>9)px(x,y,b&&((G.clock*2|0)+k&7)?7:2)});
+  if(day){disc(mx,my,4,1);disc(mx,my,3,0);for(let i=0;i<16;i++){const r=6+(i&1),a=(i>>1)*TAU/8,x=mx+Math.round(r*Math.cos(a)),y=my+Math.round(r*Math.sin(a));if(y>10&&x>=0&&x<W&&y<top(x))px(x,y,1)}}
+  else{const wax=p<.5,q=(wax?p:1-p)*2;disc(mx,my,5,1);if(q<.93)disc(mx+(wax?-1:1)*Math.round(1+q*9),my-(q<.5?1:0),4,0)}
+  clouds();
+  for(let x=0;x<W;x++){const y0=top(x),e=Math.max(x?top(x-1):y0,x<W-1?top(x+1):y0);if(y0<LH)px(x,y0,3);for(let y=y0;y<e&&y<LH;y++)px(x,y,3);for(let y=y0+1+((x^y0)&1);y<LH;y+=2)px(x,y,3)}
+  for(let x=0;x<W;x++)px(x,LH,4);
+  if(G.mist>.04)for(let y=LH-6;y<LH+9;y++)for(let x=0;x<W;x++){const f=1-Math.abs(y-LH-1)/8;if(y!==LH&&dith(x+(G.clock*2.8|0)+(y&1)*2,y)<G.mist*f*.25)px(x,y,5)}
+  for(let i=0,y=LH+3;i<7;i++,y+=4){const w=9-i,s=((G.rip|0)+i)%3-1;for(let x=0;x<w;x+=2)px(mx-(w>>1)+x+s,y,2)}
+  if(keysOn&&(G.mode==='ready'||G.mode==='play'))ROWS.forEach((s,r)=>[...s].forEach((c,i)=>text(c,colX(i)-2|0,rowY[r]-3,G.mode==='ready'?5:11)));
+  if(S){const a=P,b=G;P=S.P;G=S.G;OX=-sh;scene(true);P=a;G=b;OX=W-sh;scene(false);OX=0}else scene(true);
+  fill(0,0,W,10,0);text(P.name,1,1,1);fill(0,9,W,1,1);
+  for(let i=0;i<3;i++){const x=W-20+i*7;fill(x,2,5,5,i<G.lamps?9:0);for(let k=0;k<5;k++){px(x+k,2,9);px(x+k,6,9);px(x,2+k,9);px(x+4,2+k,9)}}
+  for(let i=0;i<3;i++){const x=W-54+i*10;for(let k=0;k<8;k++){px(x+k,3,i<G.planks?7:11);if(i<G.planks)px(x+k,4,7),px(x+k,5,7)}}
+  text(`${G.lv+1}/${LV.length}`,104,1,2);
+  if(LV[G.lv].notes&&!S)for(let i=0;i<LV[G.lv].notes;i++)fill(3+i*4,13,2,3,i<LV[G.lv].notes-G.rec.length&&G.mode!=='loop'?1:11);
+  if(G.mode==='ready'&&!G.lv)mid(matchMedia('(pointer: coarse)').matches?'TAP THE WATER':'PLAY A LETTER',14,1);
+  if(G.mode==='over')mid({HOLED:'HOLED',NOTES:'NO NOTES LEFT'}[G.why],82,1);
+  const I=INK[day?1:0],o=im.data;for(let i=0;i<fb.length;i++){const c=I[fb[i]];o[i*4]=c>>16;o[i*4+1]=c>>8&255;o[i*4+2]=c&255;o[i*4+3]=255}
+  cx.putImageData(im,0,0);
+}
+
+/* ---- hands ---- */
+const CODES=['KeyQ KeyW KeyE KeyR KeyT KeyY KeyU KeyI KeyO KeyP','KeyA KeyS KeyD KeyF KeyG KeyH KeyJ KeyK KeyL Semicolon','KeyZ KeyX KeyC KeyV KeyB KeyN KeyM Comma Period Slash'].map(s=>s.split(' '));
+addEventListener('keydown',e=>{
+  if(e.target.id==='place'||e.ctrlKey||e.metaKey||e.altKey||e.repeat)return;
+  if(e.code==='Enter'&&e.target.tagName!=='BUTTON'){load(G.lv);return}
+  const r=CODES.findIndex(q=>q.includes(e.code));if(r<0)return;e.preventDefault();play(CODES[r].indexOf(e.code),r,e.shiftKey?2:1);
+});
+cv.addEventListener('pointerdown',e=>{
+  cv.focus({preventScroll:true});const b=cv.getBoundingClientRect(),x=(e.clientX-b.left)/b.width*W,y=(e.clientY-b.top)/b.height*H;audio();
+  if(y<=LH+2)return;play(Math.max(0,Math.min(NC-1,Math.round((x-11)/15.5))),y<74?0:y<97?1:2,e.shiftKey?2:1,x,y);
+});
+const go=(n,lv)=>{name=(n||'').toUpperCase().replace(/[^A-Z0-9 .-]/g,'').trim()||'MOSS';$('place').value=name;runs=[];load(lv||0)};
+$('place').addEventListener('change',()=>go($('place').value));
+$('place').addEventListener('keydown',e=>{if(e.key==='Enter'){$('place').blur();cv.focus()}});
+$('again').onclick=()=>{load(G.lv);cv.focus()};
+$('else').onclick=()=>{let n=name;while(n===name)n=WORDS[Math.random()*WORDS.length|0];go(n);cv.focus()};
+LV.forEach((l,i)=>{const b=document.createElement('button');b.textContent=i+1;b.title=b.ariaLabel=l.n;b.onclick=()=>{load(i);cv.focus()};$('levels').append(b)});
+$('keys').setAttribute('aria-pressed',keysOn);$('keys').onclick=()=>{keysOn=!keysOn;$('keys').setAttribute('aria-pressed',keysOn);cv.focus()};
+$('mute').onclick=()=>{muted=!muted;$('mute').setAttribute('aria-pressed',muted);if(ac)out.gain.setTargetAtTime(muted?0:.5,ac.currentTime,.02);cv.focus()};
+
+let last=0,held=false;
+function frame(t){const dt=Math.min(.05,(t-last)/1000||0);last=t;if(!held){step(dt/2);step(dt/2);draw()}requestAnimationFrame(frame)}
+const start=d=>{go(d&&typeof d.name==='string'?d.name:'MOSS',d&&LV[d.lv]?d.lv:0);requestAnimationFrame(frame)};
+/* for the test: the clock by hand */
+window.wasen={get G(){return G},get P(){return P},get S(){return S},get runs(){return runs},LV,DRAG,AFTER,load,play,step,draw,go,jump:()=>{fishIn=0},get fish(){return fish},line,BOW,LO,HI,reach,push,SPEED,TURN,hold:v=>held=v,colX,rowY};
+const hot=window.claude&&window.claude.hot;if(hot&&hot.snapshot)hot.snapshot(()=>({name,lv:G.lv}));
+if(hot&&hot.ready)hot.ready(start);else start(hot&&hot.data);
+}
+</script></body></html>
