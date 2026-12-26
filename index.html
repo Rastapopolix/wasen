@@ -82,7 +82,7 @@ const hillAt=(x,h)=>{let a=(2+(h>>>16&3)+(sin8(x*(2+(h&3))+(h>>>5&255))+(sin8(x*
 /* ---- the levels: a key each (semitones), the wind (dots a second, right is +) ---- */
 const LV=[
   {n:'THE CROSSING',key:0,rocks:4,clouds:2,wind:()=>1.5,say:'Pick up the lanterns, miss the rocks, and light the torii with them.'},
-  {n:'THE CARPINCHO',key:5,rocks:3,clouds:2,wind:()=>1.5,say:'The carpincho. It is only curious: it swims to your last note, and pushes whatever is in the way.'},
+  {n:'THE CARPINCHO',key:5,rocks:3,clouds:2,wind:()=>1.5,say:'The carpincho. It wanders about, but the rain draws it: it swims to your last note, and pushes whatever is in the way.'},
   {n:'WIND',key:-2,rocks:4,clouds:5,wind:t=>8*Math.sin(t*TAU/24+.5),say:'Wind. Watch the clouds. The way they blow, he goes.'},
   {n:'ECHO',key:3,rocks:4,clouds:2,wind:()=>1.5,say:'Echo. Every drop falls again a moment later, so each note pushes twice.'},
   {n:'STILL WATER',key:0,rocks:2,clouds:0,notes:14,wind:()=>0,say:'Still water. No wind, and fourteen notes. He glides further here.'},
@@ -176,7 +176,7 @@ function play(c,r,v,x,y,m){
   lastRow[r]=G.clock;
   if(G.mode==='ready'){G.mode='play';if(!G.lv)say(LV[0].say)}
   x=x??colX(c);y=y??rowY[r];
-  G.rec.push({t:G.t,c,r,v,x,y,m});G.quiet=0;rain(x,y,c,r,v,false,false,m);if(G.c){G.c.tx=x;G.c.ty=y}
+  G.rec.push({t:G.t,c,r,v,x,y,m});G.quiet=0;rain(x,y,c,r,v,false,false,m);if(G.c){G.c.tx=x;G.c.ty=y;G.c.rain=5}
 }
 /* ---- MIDI: the keyboard is the water. The black keys, further from you, are the far row; the white the near one; low to high,
  * left to right, over the FM-1's 27 keys (F to G). The span follows an octave button: a note outside it moves it. ---- */
@@ -230,18 +230,30 @@ function water(g,dt){                                          /* what goes on b
 }
 function animal(dt){
   const c=G.c,z=G.z;c.t=Math.max(0,c.t-dt);
-  if(c.mode!=='seek'&&!c.t){if(c.mode==='yuzu'){z.on=false}c.mode='seek';c.tx=c.x;c.ty=c.y}
-  let tx=c.tx,ty=c.ty;
+  if(c.mode!=='seek'&&!c.t){if(c.mode==='yuzu')z.on=false;c.mode='seek';c.rain=0}
+  /* it is always on its way somewhere: to the rain, for a few seconds after a note; else wherever it fancies, more slowly */
+  const got=Math.hypot(c.x-(c.ox??0),c.y-(c.oy??0))/dt;c.slow=got<2?(c.slow||0)+dt:0;c.ox=c.x;c.oy=c.y;
+  if(c.slow>.6){c.slow=0;c.go=0;c.rain=0}                      /* a rock in the way: it thinks of something else */
+  c.rain=Math.max(0,(c.rain||0)-dt);const drawn=c.mode==='seek'&&c.rain>0;let tx=c.tx,ty=c.ty;
+  if(!drawn){
+    c.go=(c.go||0)-dt;c.next??=rng(hash(P.name+'/wander'));
+    if(c.go<=0||Math.hypot(c.wx-c.x,(c.wy-c.y)*2)<8){
+      c.go=5+c.next()*4;let best=-1;for(let i=0;i<8;i++){const x=24+c.next()*108,y=68+c.next()*40,far=Math.hypot(x-c.x,(y-c.y)*2);
+        if(P.rocks.every(o=>Math.hypot(x-o.x,(y-o.y)*2)>o.w+15)&&Math.hypot(x-G.x,(y-G.y)*2)>34&&Math.min(far,60)>best){best=Math.min(far,60);c.wx=x;c.wy=y}}
+      c.wx??=80;c.wy??=88;
+    }
+    tx=c.wx;ty=c.wy;
+  }else if(Math.hypot(tx-c.x,(ty-c.y)*2)<22){tx+=20*Math.cos(G.clock*1.5);ty+=9*Math.sin(G.clock*1.5)}   /* round and round where the drop fell */
   if(c.mode==='seek'&&z.on){const q=Math.hypot(z.x-c.x,(z.y-c.y)*2);if(q<34||c.n>2){tx=z.x;ty=z.y}if(q<11){c.mode='yuzu';c.t=9;chime(2);say('It has found a yuzu. It is busy now.')}}
-  if(c.mode==='seek'){const dx=tx-c.x,dy=(ty-c.y)*2,q=Math.hypot(dx,dy);if(q>5){c.vx+=dx/q*24*dt;c.vy+=dy/q*15*dt}}
+  {const dx=tx-c.x,dy=(ty-c.y)*2,q=Math.hypot(dx,dy),a=drawn||c.mode==='seek'&&c.n>2&&z.on?24:c.mode==='seek'?13:9;if(q>5){c.vx+=dx/q*a*dt;c.vy+=dy/q*a*.62*dt}}
   const k=Math.exp(-1.6*dt),kz=Math.exp(-dt);c.vx*=k;c.vy*=k;c.x+=c.vx*dt;c.y+=c.vy*dt;z.vx*=kz;z.vy*=kz;z.x+=z.vx*dt;z.y+=z.vy*dt;
   z.x=Math.max(8,Math.min(150,z.x));z.y=Math.max(58,Math.min(114,z.y));
   for(const o of P.rocks)for(const [m,a] of[[c,o.w+13],[z,o.w+4]]){const dx=m.x-o.x,dy=(m.y-o.y)*2,q=Math.hypot(dx,dy)||1;if(q<a){m.x=o.x+dx/q*a;m.y=o.y+(dy/q||.1)*a/2}}
   c.x=Math.max(15,Math.min(140,c.x));c.y=Math.max(64,Math.min(113,c.y));
-  if(Math.abs(c.vx)>2)c.f=c.vx<0?-1:1;
+  if(Math.abs(c.vx)>1.5)c.f=c.vx<0?-1:1;
   const dx=G.x-c.x,dy=G.y-c.y;
   if((dx/23)**2+(dy/8)**2<1){
-    if(c.mode==='seek'){const back=dx<0;G.vx+=back?-46:30;G.vy+=dy<0?-5:5;c.mode='happy';c.n=(c.n||0)+1;c.t=1+c.n*3;c.vx*=.2;c.vy*=.2;c.f=back?-1:1;huff();
+    if(drawn){const back=dx<0;G.vx+=back?-46:30;G.vy+=dy<0?-5:5;c.mode='happy';c.n=(c.n||0)+1;c.t=1+c.n*3;c.vx*=.2;c.vy*=.2;c.f=back?-1:1;huff();
       say(back?'It says hello, and pushes him back.':'It says hello, and pushes him on.')}
     c.x-=Math.sign(dx||1)*9*dt;c.y-=Math.sign(dy||1)*9*dt;       /* it makes room */
   }
@@ -287,6 +299,7 @@ function step(dt){
     if(S.t>=BAR){G.mode=S.to;G.x=16;G.y=P.start;S=null}
     return;
   }
+  if(G.mode==='ready'&&G.c)animal(dt);                         /* it was swimming before you came */
   for(const q of G.later)if(G.clock>=q.t&&!q.done){q.done=true;if(G.mode==='play'||G.mode==='loop')rain(q.x,q.y,q.c,q.r,q.v,q.ghost,true,q.m)}
   G.later=G.later.filter(q=>!q.done);
   if(G.mode==='play'){

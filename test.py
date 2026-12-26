@@ -83,6 +83,11 @@ with sync_playwright() as p:
     md = pg.evaluate("""() => { const f = wasen, o = {}; f.go('MOSS', 0); f.midi(53, 100); f.midi(79, 100); const a = f.G.rec.filter(q => !q.s); o.white = [a[0].x, a[0].y]; o.chord = [f.G.rec.length, f.drops()];
       f.go('MOSS', 0); f.midi(54, 100); o.black = [f.G.rec[0].x, f.G.rec[0].y]; f.midi(91, 100); o.span = f.span; f.midi(53, 100); o.back = f.span;
       f.go('MOSS', 1); o.key = [...Array(12).keys()].map(i => f.snap(60 + i)); return o }"""); print("keys:", md)
+    # the capybara: never still, whatever it is doing; it comes to a note, and only then pushes
+    cb = pg.evaluate("""() => { const f = wasen, o = []; f.hold(true);
+      for (const n of ['MOSS', 'KASA', 'KITE', 'SALT', 'WREN']) { f.go(n, 1); const G = f.G, c = G.c; let still = 0, x = c.x, y = c.y, worst = 0, seen = new Set(); const run = s => { for (let i = 0; i < s * 60; i++) { f.step(1 / 60); if (i % 60 === 59) { const d = Math.hypot(c.x - x, c.y - y); still = d < 1 ? still + 1 : 0; worst = Math.max(worst, still); x = c.x; y = c.y; seen.add(Math.round(c.x / 20) + ',' + Math.round(c.y / 12)); } } };
+        run(60); const x0 = G.x, places = seen.size, w0 = worst; f.midi(53, 100); G.x = 16; const d0 = Math.hypot(c.x - 9, (c.y - 108) * 2); G.x = 140; G.vx = G.vy = 0; run(4); const d1 = Math.hypot(c.x - 9, (c.y - 108) * 2); o.push([w0, places, x0 === 16, d1 < d0]); }
+      return o }"""); print("capybara: [longest still, places visited, boat untouched before the first note, comes to a note]", cb)
     # a whole journey, then all of it played back
     way = [pg.evaluate(PILOT, ["KITE", 0, 36, 0])[0]]
     for lv in range(1, 5):
@@ -106,4 +111,4 @@ with sync_playwright() as p:
     ph = b.new_page(viewport={"width": 360, "height": 740}, color_scheme="light", has_touch=True, is_mobile=True); ph.goto((here / "index.html").resolve().as_uri()); ph.wait_for_timeout(300)
     ph.locator("#sea").tap(position={"x": 30, "y": 160}); ph.wait_for_timeout(500); ph.screenshot(path=out / "phone.png"); print("phone:", ph.evaluate("() => [wasen.G.rec.length, document.documentElement.scrollWidth]"))
     pg.evaluate("() => { wasen.go('MOSS', 2); document.querySelector('footer a').focus() }"); pg.keyboard.press("Shift"); en = pg.evaluate("() => { const a = document.querySelector('footer a'); a.addEventListener('click', e => e.preventDefault()); wasen.play(0, 1, 1); const G = wasen.G; a.dispatchEvent(new KeyboardEvent('keydown', { code: 'Enter', key: 'Enter', bubbles: true })); return wasen.G === G }"); print("Enter on a link leaves the game alone:", en)
-    print("errors:", bad); ok = not bad and en and mk == ['play', 1] and 'FM-1' in w1 and md['chord'] == [2, 1] and md['white'][1] == 108 and md['black'][1] == 62 and md['span'] == 65 and md['back'] == 53 and idle == "0" and k >= 2 and min(q[0] for q in sp) > 15 and all(g[0] and g[2] for g in gate) and won >= 13 and seen == [0, 1, 2, 3, 4, 0, 1] and all(a == b for a, b in lit) and sum(a for a, _ in lit) > 5; print("OK" if ok else "NOT OK"); sys.exit(not ok)
+    print("errors:", bad); ok = not bad and en and mk == ['play', 1] and 'FM-1' in w1 and md['chord'] == [2, 1] and md['white'][1] == 108 and md['black'][1] == 62 and md['span'] == 65 and md['back'] == 53 and idle == "0" and k >= 2 and all(q[0] <= 2 and q[1] >= 6 and q[2] and q[3] for q in cb) and min(q[0] for q in sp) > 15 and all(g[0] and g[2] for g in gate) and won >= 13 and seen == [0, 1, 2, 3, 4, 0, 1] and all(a == b for a, b in lit) and sum(a for a, _ in lit) > 5; print("OK" if ok else "NOT OK"); sys.exit(not ok)
