@@ -15,6 +15,9 @@ whole way plays back as the piece you played.
 
 - **The keys are the water.** Three rows of letters: the top row is far, the bottom row near, left to right as they lie. Hold
   Shift for a louder note and a wider ring. On a phone, tap the water.
+- **From an FM-1**, or any MIDI keyboard, press MIDI: the black keys are the far water, the white keys the near, low to high from
+  left to right. A chord is one drop, all of it heard. In key bends what you play to the shore's scale; off, it plays what you
+  play. Chrome, Edge or Firefox on a computer, or Chrome on Android; iPhones and iPads have no MIDI in the browser.
 - **Behind him** sends him on; **above or below** turns him. Close drops push hardest.
 - **Stop playing** and mist hides the rocks. **The clouds are the wind**, and it carries him.
 - **The moon** (by day, the sun) is how far along the way he is.

@@ -35,11 +35,12 @@ section{margin:56px 12px 0;padding-top:28px;border-top:2px solid var(--ink)}h2{f
 <canvas id="sea" width="180" height="120" tabindex="0" role="application" aria-label="The water. Play notes with the three rows of letter keys, or tap the water."></canvas>
 <div class="bar">
 <label for="place">Place (any name)<input id="place" maxlength="12" autocomplete="off" spellcheck="false"></label>
-<span id="levels" role="group" aria-label="Level"></span><button id="again">Start again</button><button id="else">Somewhere else</button><button id="keys" aria-pressed="true">Show keys</button><button id="mute" aria-pressed="false">Mute</button>
+<span id="levels" role="group" aria-label="Level"></span><button id="again">Start again</button><button id="else">Somewhere else</button><button id="keys" aria-pressed="true">Show keys</button><button id="mute" aria-pressed="false">Mute</button><button id="midi" aria-pressed="false" hidden>MIDI</button><button id="inkey" aria-pressed="true" hidden>In key</button>
 </div>
 <p id="say" aria-live="polite">Play a note to set out.</p>
 <p>Each note falls as a drop, and its ring pushes the boat away. Drop behind him to send him on, above or below to turn him. Close drops push hardest. Pick up the three lanterns, miss the rocks, and pass between the posts of the torii: he hangs there what he has brought, and it stays lit. If you stop playing, mist hides the rocks. The clouds show the wind, and it carries him too.</p>
 <p>The three rows of letters are the water: top row far, bottom row near, left to right as they lie. Hold Shift for a louder note and a wider ring. On a phone, tap the water. Five shores, each in its own key. The moon (by day, the sun) shows how far along the way he is, and sets at the last; then the whole way plays back as one piece. The numbers go straight to a level.</p>
+<p>With an FM-1, or any MIDI keyboard, press MIDI: the keyboard is the water. The black keys are the far row, the white keys the near one, low to high from left to right. In key bends what you play to the shore's scale. It needs Chrome, Edge or Firefox on a computer, or Chrome on Android.</p>
 <!-- the row of projects: the same on every project's page, from Tessera's site (tessera web/family/family.js); the links show if it can't load -->
 <section aria-labelledby="family"><h2 id="family">The whole family</h2>
 <div data-family="wasen"><p><a href="https://rastapopolix.github.io/tessera/">Tessera</a>, <a href="https://rastapopolix.github.io/insular/">Insular</a>, <a href="https://rastapopolix.github.io/carpincho/">Carpincho</a>, <a href="https://rastapopolix.github.io/soft-wax/">Soft Wax</a>, <a href="https://rastapopolix.github.io/reel/">Reel</a>, <a href="https://rastapopolix.github.io/rinse/">Rinse</a>, <a href="https://rastapopolix.github.io/tessera/plugin/">Cosmati</a>, <a href="https://rastapopolix.github.io/spalla/">Spalla</a></p></div>
@@ -146,8 +147,8 @@ function tone(hz,type,at,dec,vol,pan,wet){
 }
 const HIRA=[0,2,3,7,8],hz=m=>440*2**((m-69)/12);
 const pitch=(c,r)=>LV[G.lv].key+[69,57,45][r]+12*(c/5|0)+HIRA[c%5];
-function voice(c,r,v){
-  const f=hz(pitch(c,r)),pan=(c-4.5)/6,a=v>1?.34:.22*v;
+function voice(c,r,v,m){
+  const f=hz(m??pitch(c,r)),pan=(c-4.5)/6,a=v>1?.34:.22*v;
   if(r===0){tone(f,'sine',0,1.6,a,pan,.6);tone(f*3.01,'sine',0,.35,a*.25,pan,.4)}
   else if(r===1){tone(f,'triangle',0,1.1,a*1.2,pan,.45);tone(f*2,'sine',0,.3,a*.4,pan,.3)}
   else{tone(f,'triangle',0,1.5,a*1.7,pan*.5,.2);tone(f*2,'sine',0,.5,a*.4,pan*.5,.2)}
@@ -157,20 +158,53 @@ const huff=()=>{tone(196,'triangle',0,.18,.3,0,.3);tone(262,'triangle',.11,.25,.
 const chime=(n,lv=G.lv)=>[0,7,12].forEach((k,i)=>tone(hz(81+LV[lv].key+k+HIRA[n]),'sine',i*.07,1.4,.13,.2,.7));
 
 /* ---- the rain ---- */
-const FALL=.28,SPEED=34,lastRow=[-9,-9,-9],reach=v=>v>1?66:52,push=v=>v>1?21:15,TURN=.9,AFTER=SPT*6;
-function rain(x,y,c,r,v,ghost,again){
-  G.drops.push({x,y,r:-FALL,v,row:r,hit:false,ghost,again});if(G.drops.length>18)G.drops.shift();voice(c,r,again?.5:v);
-  if(G.lv===3&&!again)G.later.push({t:G.clock+AFTER,x,y,c,r,v,ghost});
+const FALL=.28,SPEED=34,lastRow=[-9,-9,-9],reach=v=>38+14*v,push=v=>9+6*v,TURN=.9,AFTER=SPT*6;
+function rain(x,y,c,r,v,ghost,again,m){
+  G.drops.push({x,y,r:-FALL,v,row:r,hit:false,ghost,again});if(G.drops.length>18)G.drops.shift();voice(c,r,again?.5:v,m);
+  if(G.lv===3&&!again)G.later.push({t:G.clock+AFTER,x,y,c,r,v,ghost,m});
 }
-function play(c,r,v,x,y){
+const budget=()=>LV[G.lv].notes;
+const drops=()=>G.rec.reduce((n,q)=>n+!q.s,0);                 /* the notes that made a drop */
+function play(c,r,v,x,y,m){
   audio();
   if(G.mode!=='ready'&&G.mode!=='play')return;
-  if(G.clock-lastRow[r]<.16&&G.clock>=lastRow[r])return;
-  if(LV[G.lv].notes&&G.rec.length>=LV[G.lv].notes)return;
+  const n=budget();
+  if(G.clock-lastRow[r]<.16&&G.clock>=lastRow[r]||n&&drops()>=n){
+    if(m!==undefined&&G.mode==='play'&&!(n&&drops()>=n)){G.rec.push({t:G.t,c,r,v,m,s:1});voice(c,r,v,m)}   /* a chord on a keyboard: one drop, and all of it heard */
+    return;
+  }
   lastRow[r]=G.clock;
   if(G.mode==='ready'){G.mode='play';if(!G.lv)say(LV[0].say)}
   x=x??colX(c);y=y??rowY[r];
-  G.rec.push({t:G.t,c,r,v,x,y});G.quiet=0;rain(x,y,c,r,v,false);if(G.c){G.c.tx=x;G.c.ty=y}
+  G.rec.push({t:G.t,c,r,v,x,y,m});G.quiet=0;rain(x,y,c,r,v,false,false,m);if(G.c){G.c.tx=x;G.c.ty=y}
+}
+/* ---- MIDI: the keyboard is the water. The black keys, further from you, are the far row; the white the near one; low to high,
+ * left to right, over the FM-1's 27 keys (F to G). The span follows an octave button: a note outside it moves it. ---- */
+const KEYW=[0,2,4,6,7,9,11,12,14,16,18,19,21,23,24,26],KEYB=[1,3,5,8,10,13,15,17,20,22,25],whiteX=i=>9+i*10.4;
+const keyX=k=>{const w=KEYW.indexOf(k);return w>=0?whiteX(w):whiteX(KEYW.filter(q=>q<k).length-.5)};
+let span=53,midiOn=false,inKey=true,midiAt=null;
+function snap(m){                                              /* to the shore's own scale, the nearest note; between two, the lower */
+  for(let d=0;d<7;d++)for(const q of[m-d,m+d])if(HIRA.includes(((q-69-LV[G.lv].key)%12+12)%12))return q;return m;
+}
+function midi(note,vel){
+  while(note<span)span-=12;while(note>span+26)span+=12;
+  const k=note-span,far=KEYB.includes(k);                       /* louder than a letter, as there are two rows and not three; and on still water rings carry further */
+  play(0,far?0:2,(vel>112?2.6:2)*(G.lv===4?1.65:1),keyX(k),rowY[far?0:2],inKey?snap(note):note);
+}
+function midiListen(){
+  const ins=[...midiAt.inputs.values()].filter(i=>i.state!=='disconnected'&&!/midi through/i.test(i.name||''));
+  for(const i of ins)i.onmidimessage=e=>{const [a,n,v]=e.data;if((a&0xF0)===0x90&&v)midi(n,v)};
+  midiOn=ins.length>0;$('midi').setAttribute('aria-pressed',midiOn);$('inkey').hidden=!midiOn;
+  say(midiOn?`Listening to ${ins.map(i=>i.name||'a MIDI device').join(', ')}. The black keys are the far water, the white keys the near.${ac&&ac.state==='running'?'':' Click the water once for sound.'}`:'No MIDI device yet. Plug one in and it joins by itself.');
+}
+async function midiStart(asked){
+  try{midiAt=await navigator.requestMIDIAccess();midiAt.onstatechange=midiListen;midiListen()}
+  catch(e){if(asked)say('This browser did not allow MIDI. Allow it in the page\'s settings, beside its address, then press MIDI again.')}
+}
+if(navigator.requestMIDIAccess){
+  $('midi').hidden=false;$('midi').onclick=()=>{audio();midiAt?midiListen():midiStart(true);cv.focus()};
+  $('inkey').onclick=()=>{inKey=!inKey;$('inkey').setAttribute('aria-pressed',inKey);cv.focus()};
+  navigator.permissions?.query({name:'midi'}).then(q=>{if(q.state==='granted')midiStart(false)}).catch(()=>{});   /* allowed before: no need to ask again */
 }
 function end(why){
   G.mode='over';G.why=why;
@@ -253,7 +287,7 @@ function step(dt){
     if(S.t>=BAR){G.mode=S.to;G.x=16;G.y=P.start;S=null}
     return;
   }
-  for(const q of G.later)if(G.clock>=q.t&&!q.done){q.done=true;if(G.mode==='play'||G.mode==='loop')rain(q.x,q.y,q.c,q.r,q.v,q.ghost,true)}
+  for(const q of G.later)if(G.clock>=q.t&&!q.done){q.done=true;if(G.mode==='play'||G.mode==='loop')rain(q.x,q.y,q.c,q.r,q.v,q.ghost,true,q.m)}
   G.later=G.later.filter(q=>!q.done);
   if(G.mode==='play'){
     for(const d of G.drops){away(G,0,0,d.again?.85:1,d,'hit');if(G.c){away(G.c,0,0,.45,d,'hc');away(G.z,0,0,.7,d,'hz')}}
@@ -272,9 +306,9 @@ function step(dt){
     P.lamps.forEach(l=>{if(!l.got&&Math.hypot(G.x-l.x,(G.y-l.y)*1.3)<13){l.got=true;G.lamps++;chime(G.lamps);say(`${G.lamps} of 3 lanterns.`)}});
     if(G.path.length<=G.t*20)G.path.push([G.x,G.y,G.c&&{...G.c},G.z&&{...G.z}]);
     torii();if(G.in&&G.x>line(G.y)+2)return land();
-    if(lv.notes&&G.rec.length>=lv.notes&&!G.drops.length&&Math.hypot(G.vx,G.vy)<1.2)return end('NOTES');
+    if(lv.notes&&drops()>=budget()&&!G.drops.length&&Math.hypot(G.vx,G.vy)<1.2)return end('NOTES');
   }else if(G.mode==='loop'){                                   /* the way again, on the grid, one shore after another */
-    const u=G.run;while(G.rn<u.notes.length&&u.notes[G.rn].t<=G.rp){const n=u.notes[G.rn++];rain(n.x,n.y,n.c,n.r,n.v,true)}
+    const u=G.run;while(G.rn<u.notes.length&&u.notes[G.rn].t<=G.rp){const n=u.notes[G.rn++];n.s?voice(n.c,n.r,n.v,n.m):rain(n.x,n.y,n.c,n.r,n.v,true,false,n.m)}
     G.rp+=dt;G.t=Math.min(u.T,G.rp);
     const q=u.path[G.rp*20|0];
     if(q){G.x+=(q[0]-G.x)*Math.min(1,dt*9);G.y+=(q[1]-G.y)*Math.min(1,dt*9);if(q[2]){G.c={...q[2]};G.z={...q[3]}}}
@@ -383,14 +417,16 @@ function draw(){
   for(let x=0;x<W;x++)px(x,LH,4);
   if(G.mist>.04)for(let y=LH-6;y<LH+9;y++)for(let x=0;x<W;x++){const f=1-Math.abs(y-LH-1)/8;if(y!==LH&&dith(x+(G.clock*2.8|0)+(y&1)*2,y)<G.mist*f*.25)px(x,y,5)}
   for(let i=0,y=LH+3;i<7;i++,y+=4){const w=9-i,s=((G.rip|0)+i)%3-1;for(let x=0;x<w;x+=2)px(mx-(w>>1)+x+s,y,2)}
-  if(keysOn&&(G.mode==='ready'||G.mode==='play'))ROWS.forEach((s,r)=>[...s].forEach((c,i)=>text(c,colX(i)-2|0,rowY[r]-3,G.mode==='ready'?5:11)));
+  if(keysOn&&midiOn&&(G.mode==='ready'||G.mode==='play')){const c=G.mode==='ready'?5:11;
+    KEYB.forEach(k=>fill(keyX(k)-2,rowY[0]-4,4,8,c));KEYW.forEach(k=>{const x=keyX(k)-3|0;fill(x,rowY[2]-5,7,11,c);fill(x+1,rowY[2]-4,5,9,0)})}
+  else if(keysOn&&(G.mode==='ready'||G.mode==='play'))ROWS.forEach((s,r)=>[...s].forEach((c,i)=>text(c,colX(i)-2|0,rowY[r]-3,G.mode==='ready'?5:11)));
   if(S){const a=P,b=G;P=S.P;G=S.G;OX=-sh;scene(true);P=a;G=b;OX=W-sh;scene(false);OX=0}else scene(true);
   fill(0,0,W,10,0);text(P.name,1,1,1);fill(0,9,W,1,1);
   for(let i=0;i<3;i++){const x=W-20+i*7;fill(x,2,5,5,i<G.lamps?9:0);for(let k=0;k<5;k++){px(x+k,2,9);px(x+k,6,9);px(x,2+k,9);px(x+4,2+k,9)}}
   for(let i=0;i<3;i++){const x=W-54+i*10;for(let k=0;k<8;k++){px(x+k,3,i<G.planks?7:11);if(i<G.planks)px(x+k,4,7),px(x+k,5,7)}}
   text(`${G.lv+1}/${LV.length}`,104,1,2);
-  if(LV[G.lv].notes&&!S)for(let i=0;i<LV[G.lv].notes;i++)fill(3+i*4,13,2,3,i<LV[G.lv].notes-G.rec.length&&G.mode!=='loop'?1:11);
-  if(G.mode==='ready'&&!G.lv)mid(matchMedia('(pointer: coarse)').matches?'TAP THE WATER':'PLAY A LETTER',14,1);
+  if(LV[G.lv].notes&&!S)for(let i=0;i<budget();i++)fill(3+i*4,13,2,3,i<budget()-drops()&&G.mode!=='loop'?1:11);
+  if(G.mode==='ready'&&!G.lv)mid(!midiOn&&matchMedia('(pointer: coarse)').matches?'TAP THE WATER':midiOn?'PLAY A KEY':'PLAY A LETTER',14,1);
   if(G.mode==='over')mid({HOLED:'HOLED',NOTES:'NO NOTES LEFT'}[G.why],82,1);
   const I=INK[day?1:0],o=im.data;for(let i=0;i<fb.length;i++){const c=I[fb[i]];o[i*4]=c>>16;o[i*4+1]=c>>8&255;o[i*4+2]=c&255;o[i*4+3]=255}
   cx.putImageData(im,0,0);
@@ -420,7 +456,7 @@ let last=0,held=false;
 function frame(t){const dt=Math.min(.05,(t-last)/1000||0);last=t;if(!held){step(dt/2);step(dt/2);draw()}requestAnimationFrame(frame)}
 const start=d=>{go(d&&typeof d.name==='string'?d.name:'MOSS',d&&LV[d.lv]?d.lv:0);requestAnimationFrame(frame)};
 /* for the test: the clock by hand */
-window.wasen={get G(){return G},get P(){return P},get S(){return S},get runs(){return runs},LV,DRAG,AFTER,load,play,step,draw,go,jump:()=>{fishIn=0},get fish(){return fish},line,BOW,LO,HI,reach,push,SPEED,TURN,hold:v=>held=v,colX,rowY};
+window.wasen={keyX,get G(){return G},get P(){return P},get S(){return S},get runs(){return runs},LV,DRAG,AFTER,load,midi,snap,get span(){return span},drops,play,step,draw,go,jump:()=>{fishIn=0},get fish(){return fish},line,BOW,LO,HI,reach,push,SPEED,TURN,hold:v=>held=v,colX,rowY};
 const hot=window.claude&&window.claude.hot;if(hot&&hot.snapshot)hot.snapshot(()=>({name,lv:G.lv}));
 if(hot&&hot.ready)hot.ready(start);else start(hot&&hot.data);
 }
