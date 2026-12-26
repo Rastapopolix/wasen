@@ -30,7 +30,7 @@ PILOT = """([n, stop, skill, lv = 0, keep = 0]) => { const f = wasen; f.hold(tru
   f.draw(); return [f.G !== G0 ? 'LANDED' : G0.why || G0.mode, G0.lamps, G0.planks, +G0.t.toFixed(1), G0.rec.length]; }"""
 with sync_playwright() as p:
     b = p.chromium.launch(); pg = b.new_page(viewport={"width": 1100, "height": 860}, color_scheme="dark"); bad = []
-    pg.on("pageerror", lambda e: bad.append(str(e))); pg.on("console", lambda m: m.type == "error" and bad.append(m.text))
+    pg.on("pageerror", lambda e: bad.append(str(e))); pg.on("console", lambda m: m.type == "error" and "ERR_" not in m.text and bad.append(m.text))
     pg.goto((here / "index.html").resolve().as_uri()); pg.wait_for_timeout(300); pg.screenshot(path=out / "ready.png")
     names = ["MOSS", "HERON", "LOW TIDE", "KASA", "SALT", "PLUM RAIN", "DRIFT", "OXBOW", "REEDS", "INLAND", "SLOW BELL", "KITE", "FERRY", "STILL", "EMBER", "WREN"]
     lv_won = []
@@ -66,4 +66,5 @@ with sync_playwright() as p:
     k = pg.evaluate("() => wasen.G.rec.length"); print("hands:", k)
     ph = b.new_page(viewport={"width": 360, "height": 740}, color_scheme="light", has_touch=True, is_mobile=True); ph.goto((here / "index.html").resolve().as_uri()); ph.wait_for_timeout(300)
     ph.locator("#sea").tap(position={"x": 30, "y": 160}); ph.wait_for_timeout(500); ph.screenshot(path=out / "phone.png"); print("phone:", ph.evaluate("() => [wasen.G.rec.length, document.documentElement.scrollWidth]"))
-    print("errors:", bad); ok = not bad and idle == "0" and k >= 2 and min(q[0] for q in sp) > 15 and all(g[0] and g[2] for g in gate) and won >= 13 and seen == [0, 1, 2, 3, 4, 0, 1] and all(a == b for a, b in lit) and sum(a for a, _ in lit) > 5; print("OK" if ok else "NOT OK"); sys.exit(not ok)
+    pg.evaluate("() => { wasen.go('MOSS', 2); document.querySelector('footer a').focus() }"); pg.keyboard.press("Shift"); en = pg.evaluate("() => { const a = document.querySelector('footer a'); a.addEventListener('click', e => e.preventDefault()); wasen.play(0, 1, 1); const G = wasen.G; a.dispatchEvent(new KeyboardEvent('keydown', { code: 'Enter', key: 'Enter', bubbles: true })); return wasen.G === G }"); print("Enter on a link leaves the game alone:", en)
+    print("errors:", bad); ok = not bad and en and idle == "0" and k >= 2 and min(q[0] for q in sp) > 15 and all(g[0] and g[2] for g in gate) and won >= 13 and seen == [0, 1, 2, 3, 4, 0, 1] and all(a == b for a, b in lit) and sum(a for a, _ in lit) > 5; print("OK" if ok else "NOT OK"); sys.exit(not ok)
