@@ -9,6 +9,8 @@ ring pushes the boat away. Pick up the lanterns, miss the rocks and pass
 between the posts of the torii, where he hangs what he has brought, on five shores. Then the
 whole way plays back as the piece you played.
 
+Part of **[the Tessera family](https://rastapopolix.github.io/)**, free instruments for the M-VAVE FM-1. Not sure which one? [Pick by what you want to do](https://rastapopolix.github.io/#pick).
+
 **In development: a first version.** It runs in a browser, on a computer or a phone. Nothing to install: **[play it here](https://rastapopolix.github.io/wasen/)**.
 
 ## Play
