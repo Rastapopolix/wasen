@@ -31,7 +31,7 @@ whole way plays back as the piece you played.
 | 4 | Echo: every drop falls twice |
 | 5 | Still water: fourteen notes, and no wind |
 
-It follows your light or dark setting:
+It follows your light or dark setting, or press **Day** or **Night** under the picture:
 
 ![The same sea by day, dark inks on paper](docs/day.png)
 

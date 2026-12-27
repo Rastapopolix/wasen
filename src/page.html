@@ -35,7 +35,7 @@ section{margin:56px 12px 0;padding-top:28px;border-top:2px solid var(--ink)}h2{f
 <canvas id="sea" width="180" height="120" tabindex="0" role="application" aria-label="The water. Play notes with the three rows of letter keys, or tap the water."></canvas>
 <div class="bar">
 <label for="place">Place (any name)<input id="place" maxlength="12" autocomplete="off" spellcheck="false"></label>
-<span id="levels" role="group" aria-label="Level"></span><button id="again">Start again</button><button id="else">Somewhere else</button><button id="keys" aria-pressed="true">Show keys</button><button id="mute" aria-pressed="false">Mute</button><button id="midi" aria-pressed="false" hidden>MIDI</button><button id="inkey" aria-pressed="true" hidden>In key</button>
+<span id="levels" role="group" aria-label="Level"></span><button id="again">Start again</button><button id="else">Somewhere else</button><button id="keys" aria-pressed="true">Show keys</button><button id="mute" aria-pressed="false">Mute</button><button id="light">Day</button><button id="midi" aria-pressed="false" hidden>MIDI</button><button id="inkey" aria-pressed="true" hidden>In key</button>
 </div>
 <p id="say" aria-live="polite">Play a note to set out.</p>
 <p>Each note falls as a drop, and its ring pushes the boat away. Drop behind him to send him on, above or below to turn him. Close drops push hardest. Pick up the three lanterns, miss the rocks, and pass between the posts of the torii: he hangs there what he has brought, and it stays lit. If you stop playing, mist gathers round the rocks. The clouds show the wind, and it carries him too.</p>
@@ -59,7 +59,8 @@ const $=i=>document.getElementById(i),TAU=Math.PI*2;
 const INK=[[0,0xffd020,0x8a7010,0x40c060,0x88c0ff,0x365070,0xff58b0,0xf0f0f0,0xa8a8b0,0xff9028,0x60ff80,0x404040,0xd8a070],
 [0xece8dc,0x643c08,0xa08a66,0x105422,0x1e328c,0x98a0b8,0x8c102e,0x222222,0x55555a,0xb04a00,0x105422,0xb8b4a8,0x643c08]];
 let day=false;
-const theme=()=>{const t=document.documentElement.dataset.theme;day=t?t==='light':matchMedia('(prefers-color-scheme: light)').matches};
+const theme=()=>{const t=document.documentElement.dataset.theme;day=t?t==='light':matchMedia('(prefers-color-scheme: light)').matches;const b=document.getElementById('light');if(b)b.textContent=day?'Night':'Day'};
+try{const t=localStorage.getItem('wasen-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}   /* the button's choice; else the system's */
 theme();new MutationObserver(theme).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
 matchMedia('(prefers-color-scheme: light)').addEventListener('change',theme);
 
@@ -463,6 +464,7 @@ $('again').onclick=()=>{load(G.lv);cv.focus()};
 $('else').onclick=()=>{let n=name;while(n===name)n=WORDS[Math.random()*WORDS.length|0];go(n);cv.focus()};
 LV.forEach((l,i)=>{const b=document.createElement('button');b.textContent=i+1;b.title=b.ariaLabel=l.n;b.onclick=()=>{load(i);cv.focus()};$('levels').append(b)});
 $('keys').setAttribute('aria-pressed',keysOn);$('keys').onclick=()=>{keysOn=!keysOn;$('keys').setAttribute('aria-pressed',keysOn);cv.focus()};
+$('light').onclick=()=>{const t=day?'dark':'light';document.documentElement.dataset.theme=t;try{localStorage.setItem('wasen-theme',t)}catch(e){}theme();cv.focus()};
 $('mute').onclick=()=>{muted=!muted;$('mute').setAttribute('aria-pressed',muted);if(ac)out.gain.setTargetAtTime(muted?0:.5,ac.currentTime,.02);cv.focus()};
 
 let last=0,held=false;
