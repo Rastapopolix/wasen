@@ -47,7 +47,7 @@ Change `src/page.html`, not `index.html`.
 
 ## Licence and credits
 
-GPL-3.0-only. By Theo Dainis. The look, the pixel font (Tessera Mono), the inks, the landscape and the boat come from
+GPL-3.0-only. By Theo Dainis. Coded by Claude; designed with love and an obsessive attention to detail. The look, the pixel font (Tessera Mono), the inks, the landscape and the boat come from
 [Tessera](https://github.com/Rastapopolix/tessera), firmware for the M-VAVE FM-1, which grew out of
 [Melodee](https://github.com/keremimo/melodee) by keremimo and [Felucca](https://github.com/hugelton/Felucca) by Leo Kuroshita
 (Hügelton Instruments). The capybara is [Carpincho](https://github.com/Rastapopolix/carpincho)'s.
